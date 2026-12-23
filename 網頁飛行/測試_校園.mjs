@@ -97,7 +97,7 @@ console.log('— 屋頂降落、再起飛 —');
  ok(d3.st==='idle'&&Math.hypot(d3.x,d3.z)<W.PAD_R&&Math.abs(d3.y-HOME_Y)<0.05,'返航回到操場中央的停機坪');
  ok(!r3.ev.includes('hit')&&S.crashes===0,'返航途中沒有碰到任何東西');}
 {// 從校園最遠的幾個角落、低空返航（先垂直升到 30 m 再飛回來）。位置都避開光圈正下方：垂直爬升會撞到圈框，那是光圈不是校舍。
- const spots=[[72,15,-20,'東側校舍上面'],[-68,22,-62,'活動中心上面'],[-30,14,40,'校門上空'],[84,16,-56,'校園東北角'],[-60,19,-14,'平靜樓上面']];
+ const spots=[[72,15,-20,'東側校舍上面'],[-68,22,-62,'忠勤樓上面'],[-30,14,40,'校門上空'],[84,16,-56,'校園東北角'],[-60,19,-14,'平靜樓上面']];
  for(const [x,y,z,name] of spots){const c=clearance(x,y,z);ok(c.d>1&&GATES.every(g=>Math.hypot(g.x-x,g.z-z)>4),`${name}這個起點是空的、頭上沒有光圈（離最近的「${c.tag}」 ${f(c.d,1)} m）`);const S=air(x,y,z,0);command(S,'rth');let ymax=0;const r=run(S,ZERO,150,S=>{ymax=Math.max(ymax,S.d.y);return S.d.st==='idle';});const d=S.d;
    console.log(`  ${name} (${x}, ${y}, ${z})（離最近的東西 ${f(c.d,1)} m）返航：${f(r.t,1)} 秒，最高 ${f(ymax,1)} m，落點離坪心 ${f(Math.hypot(d.x,d.z))} m，擦撞 ${r.ev.filter(e=>e==='hit').length}、摔機 ${S.crashes}`);
    ok(d.st==='idle'&&Math.hypot(d.x,d.z)<W.PAD_R&&S.crashes===0&&!r.ev.includes('hit'),`${name}返航成功、沒有碰撞`);}}

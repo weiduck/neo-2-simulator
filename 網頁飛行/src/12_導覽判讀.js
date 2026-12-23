@@ -8,8 +8,8 @@ const TOUR=IS_SCHOOL?(()=>{
   const inPoly=(x,y,p)=>{let r=false;for(let i=0,j=p.length-1;i<p.length;j=i++){const a=p[i],b=p[j];if((a[1]>y)!==(b[1]>y)&&x<a[0]+(y-a[1])*(b[0]-a[0])/(b[1]-a[1]))r=!r;}return r;};
   const segDist=(x,y,a,b)=>{const dx=b[0]-a[0],dy=b[1]-a[1],t=clamp(((x-a[0])*dx+(y-a[1])*dy)/(dx*dx+dy*dy||1),0,1);return Math.hypot(x-a[0]-t*dx,y-a[1]-t*dy);};
   const polyDist=(x,y,p)=>{if(inPoly(x,y,p))return 0;let d=1e9;for(let i=0,j=p.length-1;i<p.length;j=i++)d=Math.min(d,segDist(x,y,p[i],p[j]));return d;};
-  // 每個建物外框算哪一站的：導覽點落在外框裡的就是它的；剩下的（同一棟樓的其他幾塊）歸給最近的、本來就有外框的那一站
-  const own=SCH.foot.map(f=>stops.findIndex((s,i)=>i!==ALL&&i!==FIELD&&inPoly(s.at[0],s.at[1],f)));
+  // 每個建物外框算哪一站的：導覽點（at，或 own 裡替其他幾塊各給的一個點）落在外框裡的就是它的；還有剩下的，歸給最近的、本來就有外框的那一站
+  const own=SCH.foot.map(f=>stops.findIndex((s,i)=>i!==ALL&&i!==FIELD&&[s.at,...(s.own||[])].some(p=>inPoly(p[0],p[1],f))));
   const has=[...new Set(own.filter(i=>i>=0))];
   SCH.foot.forEach((f,k)=>{if(own[k]>=0)return;let cx=0,cy=0;for(const p of f){cx+=p[0];cy+=p[1];}cx/=f.length;cy/=f.length;
     let b=-1,bd=1e9;for(const i of has){const s=stops[i],d=Math.hypot(cx-s.at[0],cy-s.at[1])/s.r;if(d<bd){bd=d;b=i;}}own[k]=b;});

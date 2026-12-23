@@ -68,9 +68,9 @@ console.log('— 遲滯：貼著邊界飛不會一直跳 —');
  const T=makeTour(),d={x:gx(-11.6),y:HOME_Y+30,z:gz(17.3),st:'fly'};const log=[];
  const run=(y1,sec)=>{const y0=d.y;for(let k=0;k<120*sec;k++){d.y=y0+(y1-y0)*(k+1)/(120*sec);if(tourStep(T,d,1/120)==='change')log.push(nm(T.cur)+'@'+f(d.y-HOME_Y,0));}};
  run(HOME_Y+30,1);run(HOME_Y+60,6);run(HOME_Y+46,3);const mid=T.cur;run(HOME_Y+40,3);run(HOME_Y+40,1);
- console.log('  孝悌樓上空 30→60→46→40 m：'+log.join(' → '));
+ console.log('  孝悌樓南區上空 30→60→46→40 m：'+log.join(' → '));
  ok(mid===TOUR.ALL,'升到 60 m 再降到 46 m，還是全校鳥瞰（不會在 50 m 上下閃）');
- ok(T.cur>0&&ST[T.cur].id==='xiaoti','降到 40 m 回到孝悌樓');}
+ ok(T.cur>0&&ST[T.cur].id==='xiaoti_s','降到 40 m 回到孝悌樓南區');}
 {// 離開校園：1.5 秒後才變成沒有
  const T=makeTour(),d={x:gx(-27.6),y:HOME_Y+15,z:gz(-77.7),st:'fly'};for(let k=0;k<240;k++)tourStep(T,d,1/120);
  const at=T.cur;d.z=gz(-130);let t=0,gone=-1;for(let k=0;k<120*4;k++){t+=1/120;if(tourStep(T,d,1/120)==='change'&&gone<0)gone=t;}

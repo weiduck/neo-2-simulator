@@ -14,7 +14,7 @@ const IS_SCHOOL=!!SCH,MAP_ID=IS_SCHOOL?'school':'park';
 // 校園三角網：把模型的每個三角形（含 66 棵樹）都拿來當碰撞體，所以看到的校舍就是會撞到的校舍。
 // 座標平移成「操場中央＝原點」；地面（y＝0 的平面）不收，交給 terrain()。用 2 m 的格子當粗篩。
 const schU8=s=>{const t=atob(s),n=t.length,u=new Uint8Array(n);for(let i=0;i<n;i++)u[i]=t.charCodeAt(i);return u;};
-const schTag=p=>{const g=SCH.colls[p.g]||'';if(p.m.startsWith('樹'))return '樹';if(g.includes('活動中心'))return '活動中心';if(g.includes('操場'))return '操場設施';
+const schTag=p=>{const g=SCH.colls[p.g]||'';if(p.m.startsWith('樹'))return '樹';if(g.includes('忠勤樓'))return '忠勤樓';if(g.includes('操場'))return '操場設施';
   if(g.includes('景觀'))return p.m==='紅磚'||p.m==='校名石牆'||p.m==='欄杆'?'圍牆':'校園設施';return '校舍';};
 const MESH=IS_SCHOOL?(()=>{
   const ox=-SCH.pg.c[0],oz=SCH.pg.c[1],q=SCH.q,T=[],TT=[],tags=[],tagOf=n=>{let i=tags.indexOf(n);if(i<0){i=tags.length;tags.push(n);}return i;};
