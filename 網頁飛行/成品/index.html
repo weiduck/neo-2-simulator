@@ -81,8 +81,10 @@ kbd{font:700 9px/1 ui-monospace,Menlo,monospace;background:rgba(255,255,255,.22)
 .so{display:none}body.school .so{display:inline}body.school p.so{display:block}body.school .po{display:none}
 #bar #bTour{display:none}body.school #bar #bTour{display:flex}
 #tlabs{position:absolute;inset:0;overflow:hidden;display:none}
-#tlabs div{position:absolute;left:0;top:0;display:none;padding:2px 8px;border-radius:999px;background:rgba(10,24,40,.52);font-size:12px;font-weight:700;line-height:1.5;white-space:nowrap;will-change:transform}
-#tlabs div.seen::before{content:"✓ ";color:#9cf5a8}#tlabs div.cur{background:#e8651b}#tlabs div.cur::before{color:#fff}
+#tlabs div{position:absolute;left:0;top:0;display:none;padding:2px 8px;border-radius:999px;background:rgba(10,24,40,.52);font-size:12px;font-weight:700;line-height:1.5;white-space:nowrap;will-change:transform;pointer-events:auto;cursor:pointer;touch-action:manipulation}
+#tlabs div.seen::before{content:"✓ ";color:#9cf5a8}#tlabs div.cur{background:#e8651b}#tlabs div.cur::before{color:#fff}#tlabs div:hover{box-shadow:0 0 0 2px rgba(255,255,255,.75)}
+#tlabs div.go{background:#1f7fe0;box-shadow:0 0 0 2px #bfe3ff;animation:tlGo 1s infinite alternate}#tlabs div.go::before{color:#fff}@keyframes tlGo{to{box-shadow:0 0 0 5px rgba(191,227,255,.25)}}
+#mini.pick{pointer-events:auto;cursor:pointer}
 #tour{position:absolute;left:10px;top:160px;width:250px;max-width:calc(100% - 128px);padding:7px 11px 8px;font-size:12px;line-height:1.55;pointer-events:auto;overflow:hidden auto;cursor:pointer;display:none}
 #tour .th{display:flex;align-items:center;gap:6px}#tour .th b{font-size:15px;font-weight:800;white-space:nowrap}
 #tourB{border-radius:6px;padding:0 6px;font-size:10.5px;font-weight:700;text-shadow:none;white-space:nowrap;background:#2f7fd0}#tourB:empty{display:none}#tourB.a{background:#2f9e5c}#tourB.c{background:#8a7a5a}
@@ -196,7 +198,7 @@ kbd{font:700 9px/1 ui-monospace,Menlo,monospace;background:rgba(255,255,255,.22)
     </ul>
     <p><b>光圈：</b>要從有箭頭的那一面穿過去。橘色是下一個，上面有一道光柱；畫面邊緣的箭頭會指方向。</p>
     <p><b>碰撞：</b>輕輕擦到會被保護罩彈開；速度超過大約 6.5 m/s 撞上去<span class="po">、或掉進池塘</span>就摔機，從上一個光圈重新開始。<span class="so">校園地圖的校舍、樹、圍牆都撞得到，屋頂可以降落。</span></p>
-    <p class="so"><b>校園導覽：</b>飛到哪一棟的上空或旁邊（大約 8 m 以內），左邊的卡片就會介紹那一棟；升到 50 m 以上是全校鳥瞰。一共 15 站，逛過的會打勾，小地圖上的小方塊就是各站。按 <span class="k">Z</span> 開關，點一下卡片可以收起來。介紹文字和<a href="https://weiduck.github.io/neihu-elementary-3d-tour/" target="_blank" rel="noopener" style="color:#9fd0ff">校園導覽網頁</a>（可以用走的逛）是同一份。</p>
+    <p class="so"><b>校園導覽：</b>飛到哪一棟的上空或旁邊（大約 8 m 以內），左邊的卡片就會介紹那一棟；升到 50 m 以上是全校鳥瞰。一共 15 站，逛過的會打勾，小地圖上的小方塊就是各站。<b>點哪裡、飛哪裡：</b>點畫面上的站名、建築本身或小地圖，飛機會自己起飛、升到夠高、飛到那一棟上空停住；動一下搖桿或按煞車就取消，也可以直接再點別棟。按 <span class="k">Z</span> 開關，點一下卡片可以收起來。介紹文字和<a href="https://weiduck.github.io/neihu-elementary-3d-tour/" target="_blank" rel="noopener" style="color:#9fd0ff">校園導覽網頁</a>（可以用走的逛）是同一份。</p>
     <p><b>降落：</b>按 <span class="k">T</span> 自動降落，或把左搖桿往下拉到底。機身正下方的黑影就是落點。</p>
   </div>
 </div>
@@ -460,8 +462,8 @@ function hitTest(c,px,py,pz,out){
   if(c.t==='r'){const qx=px-c.x,qy=py+0.02-c.y,qz=pz-c.z,ax=qx*c.nx+qy*c.ny+qz*c.nz,rx=qx-ax*c.nx,ry=qy-ax*c.ny,rz=qz-ax*c.nz,rl=Math.hypot(rx,ry,rz)||1e-6,k=c.R/rl;
     const ex=qx-rx*k,ey=qy-ry*k,ez=qz-rz*k,dd=Math.hypot(ex,ey,ez),pen=c.tube+DR-dd;if(pen<=0)return 0;const kk=1/(dd||1);out.x=ex*kk;out.y=ey*kk;out.z=ez*kk;return pen;}
   return 0;}
-// 某一點離最近障礙物多遠（測試和安全檢查用）
-function clearance(px,py,pz){
+// 某一點離最近障礙物多遠（測試和安全檢查用）；rmax＝校舍三角網只找這麼遠（預設 12 m），只想知道「有沒有 rmax 這麼空」時給小一點比較快
+function clearance(px,py,pz,rmax){
   let best=py-terrain(px,pz),tag='地面';const o={x:0,y:0,z:0};
   if(Math.hypot(px-POND.x,pz-POND.z)<POND.R&&py-POND.water<best){best=py-POND.water;tag='水面';}
   for(const c of COL){const dx=px-c.x,dz=pz-c.z;if(dx*dx+dz*dz>(c.br+12)*(c.br+12))continue;
@@ -470,7 +472,7 @@ function clearance(px,py,pz){
     else if(c.t==='b'){const lx=dx*c.c-dz*c.s,lz=dx*c.s+dz*c.c;d=Math.hypot(Math.max(0,Math.abs(lx)-c.hx),Math.max(0,Math.abs(lz)-c.hz),Math.max(0,c.y0-py,py-c.y1));}
     else{const qy=py-c.y,ax=dx*c.nx+qy*c.ny+dz*c.nz,rx=dx-ax*c.nx,ry=qy-ax*c.ny,rz=dz-ax*c.nz,rl=Math.hypot(rx,ry,rz)||1e-6,k=c.R/rl;d=Math.hypot(dx-rx*k,qy-ry*k,dz-rz*k)-c.tube;}
     if(d<best){best=d;tag=c.tag;}}
-  if(MESH){const m=meshDist(px,py,pz,Math.min(best,12));if(m<best){best=m;tag=MESH.tag;}}
+  if(MESH){const m=meshDist(px,py,pz,Math.min(best,rmax||12));if(m<best){best=m;tag=MESH.tag;}}
   return {d:best,tag};}
 
 // ---- 無人機 ----
@@ -624,21 +626,26 @@ function stepRth(Q,d){
 // 低電量返航：官方只說「電量僅足夠完成返航時」會自動返航，沒給算法；這裡用 爬升＋平飛＋下降＋12 秒餘裕 的時間 ×1.6 倍耗電，再加強制降落的 3%（估的）
 function rthNeed(d){const M=MODES[d.mode==='cine'?'normal':d.mode],dist=Math.hypot(d.x,d.z),alt=Math.max(0,d.y-HOME_Y),top=dist<5?alt:Math.max(alt,RTH_ALT);
   return 0.03+((top-alt)/M.up+dist/(M.vh*0.8)+top/M.dn+12)/(SPEC.hoverMin*60)*1.6;}
-function makeGame(){return {d:makeDrone(),R:makeRace(),auto:null,pilot:null,rth:null,events:[],t:0,downT:0,crashes:0,lowRth:false,noLowRth:false,rthHold:false};}
+function makeGame(){return {d:makeDrone(),R:makeRace(),auto:null,pilot:null,rth:null,goto:null,events:[],t:0,downT:0,crashes:0,lowRth:false,noLowRth:false,rthHold:false};}
 function resetGame(S,keepMode){const m=S.d.mode;S.d=makeDrone();if(keepMode)S.d.mode=m;S.R=makeRace();S.auto=null;S.pilot=null;S.rth=null;S.downT=0;S.crashes=0;S.lowRth=false;S.rthHold=false;S.events.push('reset');}
 function respawn(S){
   const d=S.d,R=S.R,m=d.mode,b=d.batt,ft=d.flightT,od=d.odo;S.d=makeDrone();const n=S.d;n.mode=m;n.batt=Math.max(b,0.2);n.flightT=ft;n.odo=od;
   if(R.i>0&&!R.done){const g=GATES[R.i-1];n.x=g.x+g.nx*1.2;n.y=g.y-0.02;n.z=g.z+g.nz*1.2;n.psi=g.psi;n.st='fly';n.rpm=0.55;n.onGround=false;
     if(S.pilot)S.pilot.i=PATH.gateIdx[R.i-1];}
   else if(S.auto==='demo'){S.pilot=makePilot(n.mode);}
-  if(S.auto==='rth')S.auto=null;S.lowRth=false;
+  if(S.auto==='rth'||S.auto==='goto')S.auto=null;S.lowRth=false;
   S.downT=0;S.events.push('respawn');}
 function command(S,c){
   const d=S.d;
-  if(c==='tl'){if(d.st==='idle')startTakeoff(d);else if(d.st==='fly'){startLand(d);S.events.push('landing');}else if(d.st==='land'||d.st==='takeoff'){d.st='fly';S.events.push('land-off');}if(S.auto==='rth')S.auto=null;}
+  if(c==='tl'){if(d.st==='idle')startTakeoff(d);else if(d.st==='fly'){startLand(d);S.events.push('landing');}else if(d.st==='land'||d.st==='takeoff'){d.st='fly';S.events.push('land-off');}if(S.auto==='rth'||S.auto==='goto')S.auto=null;}
   else if(c==='rth'){if(S.auto==='rth'){S.auto=null;S.events.push('rth-off');}else if(d.st==='fly'||d.st==='land'||d.st==='takeoff'){d.st='fly';if(d.mode==='cine')d.mode='normal';S.auto='rth';S.rth=makeRth();S.rthHold=true;S.events.push('rth-on');}}
   else if(c==='demo'){if(S.auto==='demo'){S.auto=null;S.events.push('demo-off');}else{resetGame(S,true);if(S.d.mode==='cine')S.d.mode='normal';S.auto='demo';S.pilot=makePilot(S.d.mode);S.events.push('demo-on');}}
   else if(c==='reset'){resetGame(S,true);}
+  // 'goto:站序號'＝自動飛到校園導覽的那一站（在地面會自己起飛）；'goto'＝取消。飛法在 12_導覽判讀.js
+  else if(c==='goto'){if(S.auto==='goto'){S.auto=null;S.events.push('goto-off');}}
+  else if(c.startsWith('goto:')){const i=+c.slice(5),T=typeof TOUR!=='undefined'?TOUR:null;
+    if(T&&T.stops[i]&&i!==T.ALL&&d.st!=='crash'&&d.st!=='down'){if(d.st==='land')d.st='fly';else if(d.st==='idle')startTakeoff(d);     // 還在地面：先自己起飛
+      if(d.st!=='idle'){if(d.mode==='cine')d.mode='normal';S.auto='goto';S.goto=makeGoto(i);S.rthHold=true;S.events.push('goto-on');}}}
   else if(c==='mode'){const i=MODE_ORDER.indexOf(d.mode);command(S,'mode:'+MODE_ORDER[(i+1)%3]);}
   else if(c.startsWith('mode:')){const m=c.slice(5);if(MODES[m]&&m!==d.mode&&S.auto!=='demo'){d.mode=m;S.events.push('mode');}}
 }
@@ -646,7 +653,7 @@ function stepGame(S,u,h){
   const d=S.d;S.t+=h;let inp=u;
   const active=Math.max(Math.abs(u.lx),Math.abs(u.ly),Math.abs(u.rx),Math.abs(u.ry))>0.3||u.brake;
   if(!active)S.rthHold=false;                       // 返航開始時搖桿還推著：要先放開一次，之後再動才算取消（不然一開始就被自己取消）
-  if(S.auto&&active&&!(S.auto==='rth'&&S.rthHold)){S.events.push(S.auto==='demo'?'demo-off':'rth-off');S.auto=null;}
+  if(S.auto&&active&&!(S.auto!=='demo'&&S.rthHold)){S.events.push(S.auto==='demo'?'demo-off':S.auto==='goto'?'goto-off':'rth-off');S.auto=null;}
   if(!S.lowRth&&!S.noLowRth&&d.st==='fly'&&S.auto!=='rth'&&d.batt<rthNeed(d)){S.lowRth=true;command(S,'rth');if(S.auto==='rth')S.events.push('rth-low');}   // 每趟只自動觸發一次；取消後繼續飛，到 3% 強制降落
   if(S.auto==='demo'){
     if(S.R.done){S.auto=null;S.events.push('demo-done');}
@@ -656,6 +663,9 @@ function stepGame(S,u,h){
   else if(S.auto==='rth'){
     if(d.st==='fly'){const o=stepRth(S.rth,d);inp=o;if(o.land){startLand(d);S.auto=null;S.events.push('rth-land');}}
     else if(d.st!=='land'){S.auto=null;}else inp=ZERO;}
+  else if(S.auto==='goto'){inp=ZERO;
+    if(d.st==='fly'){const o=stepGoto(S.goto,d,h);inp=o;if(o.done||o.stuck){S.auto=null;S.events.push(o.done?'goto-done':'goto-stuck');}}
+    else if(d.st!=='spool'&&d.st!=='takeoff')S.auto=null;}                                              // 摔機、強制降落、落地了：不飛了
   const px=d.x,py=d.y,pz=d.z;S.inp=inp;
   stepDrone(d,inp,h);
   if(d.ev){S.events.push(d.ev);if(d.ev==='crash'||d.ev==='water')S.crashes++;}
@@ -689,7 +699,9 @@ const TOUR=IS_SCHOOL?(()=>{
     const s=stops[i];return edge(Math.hypot(e-s.at[0],n-s.at[1]),s.r);};
   // 這個位置（東、北）最像哪一站；都不像就回傳 −1。不看高度
   const best=(e,n)=>{let b=-1,bs=1;for(let i=0;i<stops.length;i++){if(i===ALL)continue;const s=score(i,e,n);if(s<bs){bs=s;b=i;}}return b;};
-  return {stops,n:stops.length,ALL,FIELD,NEAR,HIGH,own,feet,score,best};
+  // 小地圖上點的位置算哪一站：先照上面的規則；都不像，就找 15 m 以內最近的導覽點
+  const near=(e,n)=>{let b=best(e,n);if(b<0){let bd=15;stops.forEach((s,i)=>{const q=Math.hypot(e-s.at[0],n-s.at[1]);if(i!==ALL&&q<bd){bd=q;b=i;}});}return b;};
+  return {stops,n:stops.length,ALL,FIELD,NEAR,HIGH,own,feet,score,best,near};
 })():null;
 // 遊戲座標 → 那一站的序號（不含遲滯；測試和小工具用）
 const tourAt=(x,y,z)=>!TOUR?-1:TOUR.ALL>=0&&y-HOME_Y>=TOUR.HIGH?TOUR.ALL:TOUR.best(x-MESH.ox,MESH.oz-z);
@@ -708,6 +720,37 @@ function tourStep(T,d,dt){
   if(T.cur>=0){T.dwell+=dt;
     if(!T.seen[T.cur]&&T.dwell>=0.8&&(d.st==='fly'||d.st==='takeoff'||d.st==='land')){T.seen[T.cur]=1;T.nSeen++;ev=T.nSeen===TOUR.n?'all':'seen';}}
   return ev;}
+
+// ---- 點哪一站，飛機就自動飛過去（command(S,'goto:站序號')；畫面上的點選在 62_導覽.js） ----
+// 停在哪：那一站導覽點的正上方，離所有東西（屋頂、樹、旗桿、光圈、地面）至少 GO_H 公尺的最低高度。
+// 怎麼飛：先煞停，原地升到「整條直線離所有東西至少 GO_PAD 公尺」的高度，直線平飛過去，到了再升降到要停的高度。這些數字都是自己定的
+const GO_H=8,GO_PAD=4;
+const topAt=(x,z)=>Math.max(0,meshTop(x,1e3,z));
+function gotoSpot(i){const s=TOUR.stops[i],x=s.at[0]+MESH.ox,z=MESH.oz-s.at[1];let y=topAt(x,z)+GO_H;
+  while(y<CEIL-10&&clearance(x,y,z,GO_H).d<GO_H-0.02)y+=0.5;return {x,y,z};}
+// 從 (x0,z0) 直線到 (x1,z1)、高度 y：沿路（每 1 m 看一次）離最近的東西有沒有 GO_PAD 公尺
+function lineOk(x0,z0,x1,z1,y){const n=Math.max(1,Math.ceil(Math.hypot(x1-x0,z1-z0)));
+  for(let k=0;k<=n;k++)if(clearance(x0+(x1-x0)*k/n,y,z0+(z1-z0)*k/n,GO_PAD).d<GO_PAD-1e-6)return false;return true;}
+function makeGoto(i){const p=gotoSpot(i);return {i,ph:0,x:p.x,y:p.y,z:p.z,yc:null,best:1e9,stuck:0};}
+// 回傳虛擬搖桿（和自動返航同一套寫法）；done＝到了，stuck＝連續 5 秒沒有更靠近（被擋住了）
+function stepGoto(Q,d,h){
+  const M=MODES[d.mode],hx=Q.x-d.x,hz=Q.z-d.z,dist=Math.hypot(hx,hz)||1e-6,sp=Math.hypot(d.vx,d.vz),cp=Math.cos(d.psi),sn=Math.sin(d.psi);
+  let vx=0,vz=0,vy=0,left;const hd=dist>3?Math.atan2(-hz,hx):d.psi,out={lx:0,ly:0,rx:0,ry:0,brake:false,done:false,stuck:false};
+  if(Q.ph===0){                                         // 煞停 → 算這趟要飛多高 → 原地升上去
+    if(Q.yc===null&&sp<1){if(dist<2)Q.ph=2;else{let y=Q.y;while(y<CEIL-5&&!lineOk(d.x,d.z,Q.x,Q.z,y))y+=1;Q.yc=y;}}
+    if(Q.yc!==null){vy=clamp((Q.yc-d.y)*1.2,0,M.up);if(d.y>Q.yc-0.6)Q.ph=1;}
+    left=2e3+(Q.yc===null?1e3+sp:Math.max(0,Q.yc-d.y));}
+  if(Q.ph===1){const v=Math.min(M.vh*0.8,dist*0.7+0.2);vx=hx/dist*v;vz=hz/dist*v;vy=clamp((Q.yc-d.y)*1.0,-M.dn,M.up);left=1e3+dist;if(dist<0.5&&sp<0.7)Q.ph=2;}
+  if(Q.ph===2){vx=clamp(hx*1.4,-2.5,2.5);vz=clamp(hz*1.4,-2.5,2.5);vy=clamp((Q.y-d.y)*1.2,-M.dn,M.up);left=dist+Math.abs(Q.y-d.y);if(Math.abs(Q.y-d.y)<0.3&&dist<0.8)out.done=true;}
+  if(left<Q.best-0.05){Q.best=left;Q.stuck=0;}else{Q.stuck+=h;if(Q.stuck>5)out.stuck=true;}
+  out.ry=clamp((vx*cp-vz*sn)/M.vh,-1,1);out.rx=clamp((vx*sn+vz*cp)/M.vh,-1,1);out.ly=clamp(vy>0?vy/M.up:vy/M.dn,-1,1);
+  out.lx=-clamp(2.2*wrapPi(hd-d.psi)/M.yaw,-1,1);return out;}
+// 畫面上點一下：沿著那條視線（起點、方向，遊戲座標）找到它碰到的地面、屋頂或樹頂，回傳那個位置算哪一站（−1＝都不是）
+function tourPick(ox,oy,oz,dx,dy,dz){
+  for(let t=0.5;t<450;t+=t<80?0.4:0.8){const x=ox+dx*t,y=oy+dy*t,z=oz+dz*t;
+    if(y<=topAt(x,z))return TOUR.best(x-MESH.ox,MESH.oz-z);
+    if(dy>=0&&y>60)break;}
+  return -1;}
 
 // ================= 15 遙控器封包：DJI 遙控器的 DUML 封包、搖桿換算、按鍵判讀 =================
 // 照 遙控器/duml.py 和 遙控器/遙控器橋接.py 移植成 JavaScript，給「網頁直接讀遙控器」（65_遙控器直連.js）用。
@@ -859,10 +902,10 @@ window.addEventListener('keydown',e=>{
 window.addEventListener('keyup',e=>{keys[e.code]=false;});
 window.addEventListener('blur',()=>{for(const k in keys)keys[k]=false;});
 // 滑鼠／手指在畫面上拖曳轉鏡頭，滾輪拉遠近
-const drag={on:false,id:-1,x:0,y:0,dx:0,dy:0,wheel:0,t:-9};
-canvas.addEventListener('pointerdown',e=>{if(drag.on)return;drag.on=true;drag.id=e.pointerId;drag.x=e.clientX;drag.y=e.clientY;try{canvas.setPointerCapture(e.pointerId);}catch(_){}});
-canvas.addEventListener('pointermove',e=>{if(!drag.on||e.pointerId!==drag.id)return;drag.dx+=e.clientX-drag.x;drag.dy+=e.clientY-drag.y;drag.x=e.clientX;drag.y=e.clientY;});
-const endDrag=e=>{if(e.pointerId===drag.id){drag.on=false;drag.id=-1;}};
+const drag={on:false,id:-1,x:0,y:0,dx:0,dy:0,wheel:0,t:-9,x0:0,y0:0,mv:0,t0:0,tap:null};   // tap＝剛剛在畫面上點了一下的位置（按下到放開移動不到 6 px、不到 0.45 秒；拖曳轉鏡頭不算）
+canvas.addEventListener('pointerdown',e=>{if(drag.on)return;drag.on=true;drag.id=e.pointerId;drag.x=drag.x0=e.clientX;drag.y=drag.y0=e.clientY;drag.mv=0;drag.t0=performance.now();try{canvas.setPointerCapture(e.pointerId);}catch(_){}});
+canvas.addEventListener('pointermove',e=>{if(!drag.on||e.pointerId!==drag.id)return;drag.dx+=e.clientX-drag.x;drag.dy+=e.clientY-drag.y;drag.x=e.clientX;drag.y=e.clientY;drag.mv=Math.max(drag.mv,Math.hypot(drag.x-drag.x0,drag.y-drag.y0));});
+const endDrag=e=>{if(e.pointerId===drag.id){drag.on=false;drag.id=-1;if(e.type==='pointerup'&&drag.mv<6&&performance.now()-drag.t0<450)drag.tap=[e.clientX,e.clientY];}};
 canvas.addEventListener('pointerup',endDrag);canvas.addEventListener('pointercancel',endDrag);
 canvas.addEventListener('wheel',e=>{e.preventDefault();drag.wheel+=e.deltaY;},{passive:false});
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
@@ -1261,7 +1304,7 @@ function updateHUD(S,gim,camMode,dt,t){
   const alt=d.y-HOME_Y,dist=Math.hypot(d.x,d.z),hs=Math.hypot(d.vx,d.vz);
   $('alt').textContent=(Math.abs(alt)<0.05?0:alt).toFixed(1);$('dist').textContent=dist<100?dist.toFixed(1):dist.toFixed(0);$('hs').textContent=hs.toFixed(1);$('vs').textContent=(Math.abs(d.vy)<0.05?0:d.vy).toFixed(1);
   const mEl=$('mode');mEl.textContent=MODES[d.mode].name;mEl.className='badge '+d.mode;
-  $('st').textContent=S.auto==='demo'?'自動示範':S.auto==='rth'?'返航中':ST_NAME[d.st];
+  $('st').textContent=S.auto==='demo'?'自動示範':S.auto==='rth'?'返航中':S.auto==='goto'?'自動飛行':ST_NAME[d.st];
   $('clock').textContent=fmtT(d.flightT).slice(0,5);
   const b=Math.round(d.batt*100);$('batt').textContent=b+'%';const bi=$('battbar').firstElementChild;bi.style.width=b+'%';bi.style.background=b<=15?'#ff4b3a':b<=30?'#ffb020':'#56e080';
   $('remain').textContent='約 '+Math.max(0,d.batt*SPEC.hoverMin).toFixed(0)+' 分';
@@ -1280,12 +1323,25 @@ const TOUR_BADGE={'官方數字':'a','照片量測':'b','推定':'c'};
 if(TOUR){
   const box=$('tlabs');
   TOUR.stops.forEach((s,i)=>{if(i===TOUR.ALL){TL.push(null);return;}
-    const el=document.createElement('div');el.textContent=s.name;box.appendChild(el);
+    const el=document.createElement('div');el.textContent=s.name;box.appendChild(el);el.addEventListener('click',()=>tourGo(i));
     TL.push({el,i,x:s.at[0]+MESH.ox,y:s.at[2],z:MESH.oz-s.at[1],w:s.name.length*13+34,ok:false,vis:false,cls:'',sx:0,sy:0,d:0});});
   $('tour').style.display='block';$('bTour').classList.add('on');
   $('tour').addEventListener('click',()=>{$('tour').classList.toggle('alt');tourLayT=0;});   // 點卡片：寬畫面＝收起來；窄畫面＝展開全文
+  mini.classList.add('pick');
+  mini.addEventListener('click',e=>{const r=mini.getBoundingClientRect(),k=MW/r.width;       // 點小地圖：那個位置算哪一站就飛去哪
+    tourGo(TOUR.near(((e.clientX-r.left)*k-MW/2)/MS-MESH.ox,MESH.oz-((e.clientY-r.top)*k-MW/2)/MS));});
 }
-function tourToggle(){if(!TOUR)return;tourOn=!tourOn;$('tour').style.display=tourOn?'block':'none';$('bTour').classList.toggle('on',tourOn);tourLayT=0;
+// ---- 點哪一站，飛機就自動飛過去：點站名、點建築或地面、點小地圖都可以（飛法在 12_導覽判讀.js 的 stepGoto） ----
+const tourGoing=()=>TOUR&&S.auto==='goto'?S.goto.i:-1;
+function tourGo(i){
+  if(!TOUR||!tourOn||!started||helpOn||finOn||i<0||i===TOUR.ALL)return;
+  command(S,'goto:'+i);if(S.events.length)handleEvents();}
+const _to=new V3(),_td=new V3();
+function tourTap(sx,sy){
+  if(!TOUR||!tourOn||!started||helpOn||finOn)return;
+  _to.setFromMatrixPosition(cam.matrixWorld);_td.set(sx/VW*2-1,1-sy/VH*2,0.5).unproject(cam).sub(_to).normalize();
+  tourGo(tourPick(_to.x,_to.y,_to.z,_td.x,_td.y,_td.z));}
+function tourToggle(){if(!TOUR)return;tourOn=!tourOn;$('tour').style.display=tourOn?'block':'none';$('bTour').classList.toggle('on',tourOn);mini.classList.toggle('pick',tourOn);tourLayT=0;
   toast(tourOn?'校園導覽：開':'校園導覽：關','',1);}
 // 介紹卡的內容（換站或「已逛」數字變了才重畫）
 function tourCard(){
@@ -1296,7 +1352,7 @@ function tourCard(){
   const L=$('tourL'),B=$('tourB');L.textContent='';
   const add=(tag,txt)=>{const e=document.createElement(tag);e.textContent=txt;L.appendChild(e);};
   if(i<0){$('tourN').textContent='校園導覽';B.textContent='';B.className='';
-    add('p','飛到哪一棟的上空或旁邊，這裡就介紹那一棟。');add('p','升到 '+TOUR.HIGH+' m 以上看全校。');}
+    add('p','飛到哪一棟的上空或旁邊，這裡就介紹那一棟。');add('p','點畫面上的站名、建築或小地圖，飛機會自己飛過去。');add('p','升到 '+TOUR.HIGH+' m 以上看全校。');}
   else{const s=TOUR.stops[i];$('tourN').textContent=s.name;B.textContent=s.badge||'';B.className=TOUR_BADGE[s.badge]||'b';
     for(const t of s.lines)add('p',t);add('small','資料來源：'+s.src);
     el.classList.remove('new');void el.offsetWidth;el.classList.add('new');}   // 換站時卡片閃一下
@@ -1317,27 +1373,29 @@ function tourTick(d,dt,run){
       else if(e==='all'){toast(TOUR.n+' 站都逛過了！','ok',3.4);beep(784,.1,.1,'sine',0);beep(988,.1,.1,'sine',.12);beep(1319,.22,.1,'sine',.24);}}}
   if(!tourOn)return;
   tourCard();tourLayT-=dt;if(tourLayT<=0){tourLayT=0.2;tourLayout();}}
-// 建物上方的站名：投影到畫面上；近的優先，疊在一起就只留近的。目前這一站是橘色，逛過的前面有勾
+// 建物上方的站名：投影到畫面上；近的優先，疊在一起就只留近的。目前這一站是橘色，逛過的前面有勾，正在自動飛過去的那一站是藍色
 const _tv=new V3(),_tu=[];
 function tourLabels(show){
   if(!TOUR)return;const box=$('tlabs'),on=show&&tourOn;
   if(box._on!==on){box._on=on;box.style.display=on?'block':'none';}if(!on)return;
-  const arr=[];
+  const arr=[],go=tourGoing();
   for(const L of TL){if(!L)continue;
     _tv.set(L.x,L.y,L.z).applyMatrix4(cam.matrixWorldInverse);const zc=-_tv.z;L.ok=false;if(zc<3||zc>340)continue;
     _tv.applyMatrix4(cam.projectionMatrix);if(Math.abs(_tv.x)>1.04||Math.abs(_tv.y)>1.04)continue;
     L.sx=(_tv.x*0.5+0.5)*VW;L.sy=(-_tv.y*0.5+0.5)*VH;L.d=zc;L.ok=true;arr.push(L);}
-  arr.sort((a,b)=>(b.i===TR.cur)-(a.i===TR.cur)||a.d-b.d);_tu.length=0;
+  arr.sort((a,b)=>(b.i===go)-(a.i===go)||(b.i===TR.cur)-(a.i===TR.cur)||a.d-b.d);_tu.length=0;
   for(const L of arr){const x0=L.sx-L.w/2,y0=L.sy-24,x1=x0+L.w,y1=L.sy;let hit=false;
     for(const r of _tu)if(x0<r[2]&&x1>r[0]&&y0<r[3]&&y1>r[1]){hit=true;break;}
     if(hit)L.ok=false;else _tu.push([x0-3,y0-2,x1+3,y1+2]);}
   for(const L of TL){if(!L)continue;
     if(L.ok!==L.vis){L.vis=L.ok;L.el.style.display=L.ok?'block':'none';}if(!L.ok)continue;
     L.el.style.transform='translate('+L.sx.toFixed(1)+'px,'+L.sy.toFixed(1)+'px) translate(-50%,-100%)';
-    const cls=(L.i===TR.cur?'cur':'')+(TR.seen[L.i]?' seen':'');if(cls!==L.cls){L.cls=cls;L.el.className=cls;}}}
-// 小地圖上的站點（小方塊）：還沒逛＝白、逛過＝綠、目前這一站＝黃
+    const cls=(L.i===go?'go':L.i===TR.cur?'cur':'')+(TR.seen[L.i]?' seen':'');if(cls!==L.cls){L.cls=cls;L.el.className=cls;}}}
+// 小地圖上的站點（小方塊）：還沒逛＝白、逛過＝綠、目前這一站＝黃；自動飛行中，從飛機到目的地畫一條藍色虛線
 function tourMini(g,t){
-  if(!TOUR||!tourOn)return;g.strokeStyle='rgba(16,32,48,.9)';g.lineWidth=1.5;
+  if(!TOUR||!tourOn)return;
+  if(tourGoing()>=0){const Q=S.goto;g.strokeStyle='#7fd0ff';g.lineWidth=2.5;g.setLineDash([6,5]);g.beginPath();g.moveTo(mx(S.d.x),mz(S.d.z));g.lineTo(mx(Q.x),mz(Q.z));g.stroke();g.setLineDash([]);}
+  g.strokeStyle='rgba(16,32,48,.9)';g.lineWidth=1.5;
   for(const L of TL){if(!L)continue;const c=L.i===TR.cur,r=c?5+0.8*Math.sin(t*6):3.3,x=mx(L.x),y=mz(L.z);
     g.fillStyle=c?'#ffd34d':TR.seen[L.i]?'#7fe08f':'#fff';g.beginPath();g.rect(x-r,y-r,2*r,2*r);g.fill();g.stroke();}}
 
@@ -1593,7 +1651,7 @@ function bodyFeed(lm,asp,dt){
   bodyStep(B,lm,asp,dt,ctx);BD.lm=lm;BD.asp=asp;BD.n++;
   if(!had&&B.cal){toast(ctx.ground?'校正好了：雙手舉高＝起飛':ctx.auto?'校正好了：自動飛行中，先放下再打平雙手＝換你飛':'校正好了：換你用身體飛','ok',2.6);beep(880,.08);}
   if(B.fire){if(finOn){command(S,'reset');handleEvents();}else onKey('KeyT');}
-  if(B.grab&&S.auto){command(S,S.auto);handleEvents();}             // 'demo'、'rth' 都是「再下一次＝取消」
+  if(B.grab&&S.auto){command(S,S.auto);handleEvents();}             // 'demo'、'rth'、'goto' 都是「再下一次＝取消」
   if(B.cal&&ctx.air&&!ctx.auto&&B.eng!==BD.pe){if(B.eng===2&&!B.fire&&!B.grab&&had)toast('體感接手','ok',1.1);else if(B.eng===1&&BD.pe===2)toast(B.lostT>0?'看不到你：先懸停':'先懸停：雙手打平＝接手','warn',2);}
   BD.pe=B.eng;bodyDraw();}
 function bodyTick(dt){
@@ -1627,7 +1685,7 @@ function bodyHint(d,R){
   if(!BD.on)return null;const B=BD.B;
   if(!B.cal)return ['體感：面對鏡頭，<b>雙手往兩邊打平</b>站好別動（看左邊的小畫面）',''];
   if(d.st==='crash'||d.st==='down')return null;
-  if(S.auto)return [(S.auto==='demo'?'自動示範中':'自動返航中')+'：手可以放下休息；<b>先放下、再打平雙手</b>＝換你飛',''];
+  if(S.auto)return [(S.auto==='demo'?'自動示範中':S.auto==='goto'?'自動飛行中':'自動返航中')+'：手可以放下休息；<b>先放下、再打平雙手</b>＝換你飛',''];
   if(d.st==='idle')return [(R.done?'自由飛行：':'')+'<b>雙手舉高</b>＝起飛'+(R.i===0&&!R.done?'，然後飛向橘色的 1 號光圈':''),''];
   if(d.st==='land')return B.eng===2?null:['自動降落中：手可以放著（<b>雙手打平</b>半秒＝接手）',''];
   if(B.eng!==2)return ['懸停中：<b>雙手打平</b>半秒＝接手操控','warn'];
@@ -1681,6 +1739,10 @@ function handleEvents(){
       case 'rth-off':toast('已取消返航','',1.4);break;
       case 'rth-low':toast('電量只夠飛回來了：自動返航（放開搖桿再動一下可以取消）','warn',4);beep(330,.2,.12,'square',.15);break;
       case 'rth-land':toast('到停機坪上方，開始降落','',2);break;
+      case 'goto-on':toast('自動飛往：'+TOUR.stops[S.goto.i].name,'',2.4);beep(700,.1);break;
+      case 'goto-done':toast('到了：'+TOUR.stops[S.goto.i].name,'ok',1.8);beep(880,.1);break;
+      case 'goto-off':toast('已取消自動飛行，換你飛','',1.5);break;
+      case 'goto-stuck':toast('被擋住了，已取消自動飛行','warn',2.6);beep(220,.2,.1,'square');break;
       case 'demo-on':assist=true;toast('自動示範：動一下搖桿就換你飛','',3);break;
       case 'demo-off':toast('換你飛','ok',1.6);break;
       case 'mode':toast(MODES[d.mode].name+'檔：最高 '+MODES[d.mode].vh+' m/s','',1.6);break;
@@ -1715,7 +1777,7 @@ function onKey(code){
 {const u=k=>{const q=new URLSearchParams(location.search);if(k)q.set('map',k);else q.delete('map');const s=q.toString();return location.pathname+(s?'?'+s:'')+location.hash;};
  $('mapPark').href=u('');$('mapSchool').href=u('school');$(IS_SCHOOL?'mapSchool':'mapPark').classList.add('on');
  if(IS_SCHOOL){document.body.classList.add('school');document.title='Neo 2 校園試飛';$('ttl').textContent='Neo 2 校園試飛';
-   $('intro').textContent='起飛後照順序穿過 10 個光圈，再回操場中央的停機坪降落，看花多少時間。也可以不管光圈，在校園上空自由飛：飛到哪一棟，左邊就會介紹那一棟（校園導覽，共 15 站）。';}}
+   $('intro').textContent='起飛後照順序穿過 10 個光圈，再回操場中央的停機坪降落，看花多少時間。也可以不管光圈，在校園上空自由飛：飛到哪一棟，左邊就會介紹那一棟（校園導覽，共 15 站）；點畫面上的站名或建築，飛機會自己飛過去。';}}
 $('btnStart').addEventListener('click',()=>begin(false));
 $('btnDemo').addEventListener('click',()=>begin(true));
 $('btnAgain').addEventListener('click',()=>{command(S,'reset');handleEvents();});
@@ -1763,6 +1825,7 @@ function updateHint(d,R){
   if(d.st==='crash'||d.st==='down')hint('摔機了，馬上重來…','warn');
   else if(bh)hint(bh[0],bh[1]);
   else if(S.auto==='demo')hint('自動示範中：動一下搖桿，或按 '+K('P')+' 就換你飛','');
+  else if(S.auto==='goto')hint('自動飛往 <b>'+TOUR.stops[S.goto.i].name+'</b>（'+Math.hypot(S.goto.x-d.x,S.goto.z-d.z).toFixed(0)+' m）'+(VW<560?'：動搖桿就取消':'：動一下搖桿就取消，也可以直接點別棟'),'');
   else if(S.auto==='rth')hint('自動返航中：'+(rc&&RC.kl>=0?'短按返航鍵、':'')+'動一下搖桿，或按 '+K('G')+' 取消','');
   else if(R.done)hint(d.st==='idle'?'自由飛行：'+TO+'，按 '+K('R')+' 重新計時':'自由飛行：按 '+K('R')+' 重新計時','');
   else if(d.st==='idle')hint(TO+(R.i===0?'，然後飛向橘色的 1 號光圈':''),'');
@@ -1833,11 +1896,12 @@ function tick(dt){
   updateGates(R,tNow);updateBlob(d);
   renderer.render(scene,cam);frames++;
   updateHint(d,R);updateHUD(S,gim,camMode,dt,tNow);updatePointer(S,started&&!finOn&&d.st!=='down'&&d.st!=='crash');tourLabels(started&&!finOn);
+  if(drag.tap){const p=drag.tap;drag.tap=null;tourTap(p[0],p[1]);}                    // 畫面上點了一下：點到哪一站就自動飛過去（校園導覽）
   motorSound(d.rpm,cam.position.distanceTo(drone.position),d.thr);}
 function frame(now){requestAnimationFrame(frame);const dt=clamp((now-last)/1000,0.001,0.1);last=now;tick(dt);}
 
 // ---- 測試用的掛勾（玩的時候用不到） ----
-window.__neo={MAP_ID,MESH,TOUR,TR,tourAt,S,U,RC,WS,wsPick,wsAuto,wsClose,command,onKey,tick,handleEvents,GATES,
+window.__neo={MAP_ID,MESH,TOUR,TR,TL,tourAt,tourGo,tourTap,cam,S,U,RC,WS,wsPick,wsAuto,wsClose,command,onKey,tick,handleEvents,GATES,
   BD,BK,bodyStart,bodyStop,bodyFeed,bodyFake(){bodyStop();BD.B=makeBody();BD.fake=true;BD.on=true;BD.pe=1;bodyUi(true);},   // 體感測試：不開鏡頭，骨架由外面餵 bodyFeed(lm,asp,dt)
   get state(){const d=S.d,R=S.R;return {st:d.st,x:+d.x.toFixed(2),y:+d.y.toFixed(2),z:+d.z.toFixed(2),psi:+d.psi.toFixed(3),
     v:+Math.hypot(d.vx,d.vz).toFixed(2),vy:+d.vy.toFixed(2),mode:d.mode,batt:+d.batt.toFixed(3),gate:R.i,t:+R.t.toFixed(2),done:R.done,auto:S.auto,crashes:S.crashes,hits:hitN,

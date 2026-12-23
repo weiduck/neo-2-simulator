@@ -245,8 +245,8 @@ function hitTest(c,px,py,pz,out){
   if(c.t==='r'){const qx=px-c.x,qy=py+0.02-c.y,qz=pz-c.z,ax=qx*c.nx+qy*c.ny+qz*c.nz,rx=qx-ax*c.nx,ry=qy-ax*c.ny,rz=qz-ax*c.nz,rl=Math.hypot(rx,ry,rz)||1e-6,k=c.R/rl;
     const ex=qx-rx*k,ey=qy-ry*k,ez=qz-rz*k,dd=Math.hypot(ex,ey,ez),pen=c.tube+DR-dd;if(pen<=0)return 0;const kk=1/(dd||1);out.x=ex*kk;out.y=ey*kk;out.z=ez*kk;return pen;}
   return 0;}
-// 某一點離最近障礙物多遠（測試和安全檢查用）
-function clearance(px,py,pz){
+// 某一點離最近障礙物多遠（測試和安全檢查用）；rmax＝校舍三角網只找這麼遠（預設 12 m），只想知道「有沒有 rmax 這麼空」時給小一點比較快
+function clearance(px,py,pz,rmax){
   let best=py-terrain(px,pz),tag='地面';const o={x:0,y:0,z:0};
   if(Math.hypot(px-POND.x,pz-POND.z)<POND.R&&py-POND.water<best){best=py-POND.water;tag='水面';}
   for(const c of COL){const dx=px-c.x,dz=pz-c.z;if(dx*dx+dz*dz>(c.br+12)*(c.br+12))continue;
@@ -255,7 +255,7 @@ function clearance(px,py,pz){
     else if(c.t==='b'){const lx=dx*c.c-dz*c.s,lz=dx*c.s+dz*c.c;d=Math.hypot(Math.max(0,Math.abs(lx)-c.hx),Math.max(0,Math.abs(lz)-c.hz),Math.max(0,c.y0-py,py-c.y1));}
     else{const qy=py-c.y,ax=dx*c.nx+qy*c.ny+dz*c.nz,rx=dx-ax*c.nx,ry=qy-ax*c.ny,rz=dz-ax*c.nz,rl=Math.hypot(rx,ry,rz)||1e-6,k=c.R/rl;d=Math.hypot(dx-rx*k,qy-ry*k,dz-rz*k)-c.tube;}
     if(d<best){best=d;tag=c.tag;}}
-  if(MESH){const m=meshDist(px,py,pz,Math.min(best,12));if(m<best){best=m;tag=MESH.tag;}}
+  if(MESH){const m=meshDist(px,py,pz,Math.min(best,rmax||12));if(m<best){best=m;tag=MESH.tag;}}
   return {d:best,tag};}
 
 // ---- 無人機 ----
@@ -409,21 +409,26 @@ function stepRth(Q,d){
 // 低電量返航：官方只說「電量僅足夠完成返航時」會自動返航，沒給算法；這裡用 爬升＋平飛＋下降＋12 秒餘裕 的時間 ×1.6 倍耗電，再加強制降落的 3%（估的）
 function rthNeed(d){const M=MODES[d.mode==='cine'?'normal':d.mode],dist=Math.hypot(d.x,d.z),alt=Math.max(0,d.y-HOME_Y),top=dist<5?alt:Math.max(alt,RTH_ALT);
   return 0.03+((top-alt)/M.up+dist/(M.vh*0.8)+top/M.dn+12)/(SPEC.hoverMin*60)*1.6;}
-function makeGame(){return {d:makeDrone(),R:makeRace(),auto:null,pilot:null,rth:null,events:[],t:0,downT:0,crashes:0,lowRth:false,noLowRth:false,rthHold:false};}
+function makeGame(){return {d:makeDrone(),R:makeRace(),auto:null,pilot:null,rth:null,goto:null,events:[],t:0,downT:0,crashes:0,lowRth:false,noLowRth:false,rthHold:false};}
 function resetGame(S,keepMode){const m=S.d.mode;S.d=makeDrone();if(keepMode)S.d.mode=m;S.R=makeRace();S.auto=null;S.pilot=null;S.rth=null;S.downT=0;S.crashes=0;S.lowRth=false;S.rthHold=false;S.events.push('reset');}
 function respawn(S){
   const d=S.d,R=S.R,m=d.mode,b=d.batt,ft=d.flightT,od=d.odo;S.d=makeDrone();const n=S.d;n.mode=m;n.batt=Math.max(b,0.2);n.flightT=ft;n.odo=od;
   if(R.i>0&&!R.done){const g=GATES[R.i-1];n.x=g.x+g.nx*1.2;n.y=g.y-0.02;n.z=g.z+g.nz*1.2;n.psi=g.psi;n.st='fly';n.rpm=0.55;n.onGround=false;
     if(S.pilot)S.pilot.i=PATH.gateIdx[R.i-1];}
   else if(S.auto==='demo'){S.pilot=makePilot(n.mode);}
-  if(S.auto==='rth')S.auto=null;S.lowRth=false;
+  if(S.auto==='rth'||S.auto==='goto')S.auto=null;S.lowRth=false;
   S.downT=0;S.events.push('respawn');}
 function command(S,c){
   const d=S.d;
-  if(c==='tl'){if(d.st==='idle')startTakeoff(d);else if(d.st==='fly'){startLand(d);S.events.push('landing');}else if(d.st==='land'||d.st==='takeoff'){d.st='fly';S.events.push('land-off');}if(S.auto==='rth')S.auto=null;}
+  if(c==='tl'){if(d.st==='idle')startTakeoff(d);else if(d.st==='fly'){startLand(d);S.events.push('landing');}else if(d.st==='land'||d.st==='takeoff'){d.st='fly';S.events.push('land-off');}if(S.auto==='rth'||S.auto==='goto')S.auto=null;}
   else if(c==='rth'){if(S.auto==='rth'){S.auto=null;S.events.push('rth-off');}else if(d.st==='fly'||d.st==='land'||d.st==='takeoff'){d.st='fly';if(d.mode==='cine')d.mode='normal';S.auto='rth';S.rth=makeRth();S.rthHold=true;S.events.push('rth-on');}}
   else if(c==='demo'){if(S.auto==='demo'){S.auto=null;S.events.push('demo-off');}else{resetGame(S,true);if(S.d.mode==='cine')S.d.mode='normal';S.auto='demo';S.pilot=makePilot(S.d.mode);S.events.push('demo-on');}}
   else if(c==='reset'){resetGame(S,true);}
+  // 'goto:站序號'＝自動飛到校園導覽的那一站（在地面會自己起飛）；'goto'＝取消。飛法在 12_導覽判讀.js
+  else if(c==='goto'){if(S.auto==='goto'){S.auto=null;S.events.push('goto-off');}}
+  else if(c.startsWith('goto:')){const i=+c.slice(5),T=typeof TOUR!=='undefined'?TOUR:null;
+    if(T&&T.stops[i]&&i!==T.ALL&&d.st!=='crash'&&d.st!=='down'){if(d.st==='land')d.st='fly';else if(d.st==='idle')startTakeoff(d);     // 還在地面：先自己起飛
+      if(d.st!=='idle'){if(d.mode==='cine')d.mode='normal';S.auto='goto';S.goto=makeGoto(i);S.rthHold=true;S.events.push('goto-on');}}}
   else if(c==='mode'){const i=MODE_ORDER.indexOf(d.mode);command(S,'mode:'+MODE_ORDER[(i+1)%3]);}
   else if(c.startsWith('mode:')){const m=c.slice(5);if(MODES[m]&&m!==d.mode&&S.auto!=='demo'){d.mode=m;S.events.push('mode');}}
 }
@@ -431,7 +436,7 @@ function stepGame(S,u,h){
   const d=S.d;S.t+=h;let inp=u;
   const active=Math.max(Math.abs(u.lx),Math.abs(u.ly),Math.abs(u.rx),Math.abs(u.ry))>0.3||u.brake;
   if(!active)S.rthHold=false;                       // 返航開始時搖桿還推著：要先放開一次，之後再動才算取消（不然一開始就被自己取消）
-  if(S.auto&&active&&!(S.auto==='rth'&&S.rthHold)){S.events.push(S.auto==='demo'?'demo-off':'rth-off');S.auto=null;}
+  if(S.auto&&active&&!(S.auto!=='demo'&&S.rthHold)){S.events.push(S.auto==='demo'?'demo-off':S.auto==='goto'?'goto-off':'rth-off');S.auto=null;}
   if(!S.lowRth&&!S.noLowRth&&d.st==='fly'&&S.auto!=='rth'&&d.batt<rthNeed(d)){S.lowRth=true;command(S,'rth');if(S.auto==='rth')S.events.push('rth-low');}   // 每趟只自動觸發一次；取消後繼續飛，到 3% 強制降落
   if(S.auto==='demo'){
     if(S.R.done){S.auto=null;S.events.push('demo-done');}
@@ -441,6 +446,9 @@ function stepGame(S,u,h){
   else if(S.auto==='rth'){
     if(d.st==='fly'){const o=stepRth(S.rth,d);inp=o;if(o.land){startLand(d);S.auto=null;S.events.push('rth-land');}}
     else if(d.st!=='land'){S.auto=null;}else inp=ZERO;}
+  else if(S.auto==='goto'){inp=ZERO;
+    if(d.st==='fly'){const o=stepGoto(S.goto,d,h);inp=o;if(o.done||o.stuck){S.auto=null;S.events.push(o.done?'goto-done':'goto-stuck');}}
+    else if(d.st!=='spool'&&d.st!=='takeoff')S.auto=null;}                                              // 摔機、強制降落、落地了：不飛了
   const px=d.x,py=d.y,pz=d.z;S.inp=inp;
   stepDrone(d,inp,h);
   if(d.ev){S.events.push(d.ev);if(d.ev==='crash'||d.ev==='water')S.crashes++;}

@@ -81,8 +81,10 @@ kbd{font:700 9px/1 ui-monospace,Menlo,monospace;background:rgba(255,255,255,.22)
 .so{display:none}body.school .so{display:inline}body.school p.so{display:block}body.school .po{display:none}
 #bar #bTour{display:none}body.school #bar #bTour{display:flex}
 #tlabs{position:absolute;inset:0;overflow:hidden;display:none}
-#tlabs div{position:absolute;left:0;top:0;display:none;padding:2px 8px;border-radius:999px;background:rgba(10,24,40,.52);font-size:12px;font-weight:700;line-height:1.5;white-space:nowrap;will-change:transform}
-#tlabs div.seen::before{content:"✓ ";color:#9cf5a8}#tlabs div.cur{background:#e8651b}#tlabs div.cur::before{color:#fff}
+#tlabs div{position:absolute;left:0;top:0;display:none;padding:2px 8px;border-radius:999px;background:rgba(10,24,40,.52);font-size:12px;font-weight:700;line-height:1.5;white-space:nowrap;will-change:transform;pointer-events:auto;cursor:pointer;touch-action:manipulation}
+#tlabs div.seen::before{content:"✓ ";color:#9cf5a8}#tlabs div.cur{background:#e8651b}#tlabs div.cur::before{color:#fff}#tlabs div:hover{box-shadow:0 0 0 2px rgba(255,255,255,.75)}
+#tlabs div.go{background:#1f7fe0;box-shadow:0 0 0 2px #bfe3ff;animation:tlGo 1s infinite alternate}#tlabs div.go::before{color:#fff}@keyframes tlGo{to{box-shadow:0 0 0 5px rgba(191,227,255,.25)}}
+#mini.pick{pointer-events:auto;cursor:pointer}
 #tour{position:absolute;left:10px;top:160px;width:250px;max-width:calc(100% - 128px);padding:7px 11px 8px;font-size:12px;line-height:1.55;pointer-events:auto;overflow:hidden auto;cursor:pointer;display:none}
 #tour .th{display:flex;align-items:center;gap:6px}#tour .th b{font-size:15px;font-weight:800;white-space:nowrap}
 #tourB{border-radius:6px;padding:0 6px;font-size:10.5px;font-weight:700;text-shadow:none;white-space:nowrap;background:#2f7fd0}#tourB:empty{display:none}#tourB.a{background:#2f9e5c}#tourB.c{background:#8a7a5a}
@@ -196,7 +198,7 @@ kbd{font:700 9px/1 ui-monospace,Menlo,monospace;background:rgba(255,255,255,.22)
     </ul>
     <p><b>光圈：</b>要從有箭頭的那一面穿過去。橘色是下一個，上面有一道光柱；畫面邊緣的箭頭會指方向。</p>
     <p><b>碰撞：</b>輕輕擦到會被保護罩彈開；速度超過大約 6.5 m/s 撞上去<span class="po">、或掉進池塘</span>就摔機，從上一個光圈重新開始。<span class="so">校園地圖的校舍、樹、圍牆都撞得到，屋頂可以降落。</span></p>
-    <p class="so"><b>校園導覽：</b>飛到哪一棟的上空或旁邊（大約 8 m 以內），左邊的卡片就會介紹那一棟；升到 50 m 以上是全校鳥瞰。一共 15 站，逛過的會打勾，小地圖上的小方塊就是各站。按 <span class="k">Z</span> 開關，點一下卡片可以收起來。介紹文字和<a href="https://weiduck.github.io/neihu-elementary-3d-tour/" target="_blank" rel="noopener" style="color:#9fd0ff">校園導覽網頁</a>（可以用走的逛）是同一份。</p>
+    <p class="so"><b>校園導覽：</b>飛到哪一棟的上空或旁邊（大約 8 m 以內），左邊的卡片就會介紹那一棟；升到 50 m 以上是全校鳥瞰。一共 15 站，逛過的會打勾，小地圖上的小方塊就是各站。<b>點哪裡、飛哪裡：</b>點畫面上的站名、建築本身或小地圖，飛機會自己起飛、升到夠高、飛到那一棟上空停住；動一下搖桿或按煞車就取消，也可以直接再點別棟。按 <span class="k">Z</span> 開關，點一下卡片可以收起來。介紹文字和<a href="https://weiduck.github.io/neihu-elementary-3d-tour/" target="_blank" rel="noopener" style="color:#9fd0ff">校園導覽網頁</a>（可以用走的逛）是同一份。</p>
     <p><b>降落：</b>按 <span class="k">T</span> 自動降落，或把左搖桿往下拉到底。機身正下方的黑影就是落點。</p>
   </div>
 </div>

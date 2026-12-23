@@ -63,10 +63,10 @@ window.addEventListener('keydown',e=>{
 window.addEventListener('keyup',e=>{keys[e.code]=false;});
 window.addEventListener('blur',()=>{for(const k in keys)keys[k]=false;});
 // 滑鼠／手指在畫面上拖曳轉鏡頭，滾輪拉遠近
-const drag={on:false,id:-1,x:0,y:0,dx:0,dy:0,wheel:0,t:-9};
-canvas.addEventListener('pointerdown',e=>{if(drag.on)return;drag.on=true;drag.id=e.pointerId;drag.x=e.clientX;drag.y=e.clientY;try{canvas.setPointerCapture(e.pointerId);}catch(_){}});
-canvas.addEventListener('pointermove',e=>{if(!drag.on||e.pointerId!==drag.id)return;drag.dx+=e.clientX-drag.x;drag.dy+=e.clientY-drag.y;drag.x=e.clientX;drag.y=e.clientY;});
-const endDrag=e=>{if(e.pointerId===drag.id){drag.on=false;drag.id=-1;}};
+const drag={on:false,id:-1,x:0,y:0,dx:0,dy:0,wheel:0,t:-9,x0:0,y0:0,mv:0,t0:0,tap:null};   // tap＝剛剛在畫面上點了一下的位置（按下到放開移動不到 6 px、不到 0.45 秒；拖曳轉鏡頭不算）
+canvas.addEventListener('pointerdown',e=>{if(drag.on)return;drag.on=true;drag.id=e.pointerId;drag.x=drag.x0=e.clientX;drag.y=drag.y0=e.clientY;drag.mv=0;drag.t0=performance.now();try{canvas.setPointerCapture(e.pointerId);}catch(_){}});
+canvas.addEventListener('pointermove',e=>{if(!drag.on||e.pointerId!==drag.id)return;drag.dx+=e.clientX-drag.x;drag.dy+=e.clientY-drag.y;drag.x=e.clientX;drag.y=e.clientY;drag.mv=Math.max(drag.mv,Math.hypot(drag.x-drag.x0,drag.y-drag.y0));});
+const endDrag=e=>{if(e.pointerId===drag.id){drag.on=false;drag.id=-1;if(e.type==='pointerup'&&drag.mv<6&&performance.now()-drag.t0<450)drag.tap=[e.clientX,e.clientY];}};
 canvas.addEventListener('pointerup',endDrag);canvas.addEventListener('pointercancel',endDrag);
 canvas.addEventListener('wheel',e=>{e.preventDefault();drag.wheel+=e.deltaY;},{passive:false});
 canvas.addEventListener('contextmenu',e=>e.preventDefault());

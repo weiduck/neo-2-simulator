@@ -124,7 +124,7 @@ function updateHUD(S,gim,camMode,dt,t){
   const alt=d.y-HOME_Y,dist=Math.hypot(d.x,d.z),hs=Math.hypot(d.vx,d.vz);
   $('alt').textContent=(Math.abs(alt)<0.05?0:alt).toFixed(1);$('dist').textContent=dist<100?dist.toFixed(1):dist.toFixed(0);$('hs').textContent=hs.toFixed(1);$('vs').textContent=(Math.abs(d.vy)<0.05?0:d.vy).toFixed(1);
   const mEl=$('mode');mEl.textContent=MODES[d.mode].name;mEl.className='badge '+d.mode;
-  $('st').textContent=S.auto==='demo'?'自動示範':S.auto==='rth'?'返航中':ST_NAME[d.st];
+  $('st').textContent=S.auto==='demo'?'自動示範':S.auto==='rth'?'返航中':S.auto==='goto'?'自動飛行':ST_NAME[d.st];
   $('clock').textContent=fmtT(d.flightT).slice(0,5);
   const b=Math.round(d.batt*100);$('batt').textContent=b+'%';const bi=$('battbar').firstElementChild;bi.style.width=b+'%';bi.style.background=b<=15?'#ff4b3a':b<=30?'#ffb020':'#56e080';
   $('remain').textContent='約 '+Math.max(0,d.batt*SPEC.hoverMin).toFixed(0)+' 分';

@@ -24,7 +24,9 @@ const TOUR=IS_SCHOOL?(()=>{
     const s=stops[i];return edge(Math.hypot(e-s.at[0],n-s.at[1]),s.r);};
   // 這個位置（東、北）最像哪一站；都不像就回傳 −1。不看高度
   const best=(e,n)=>{let b=-1,bs=1;for(let i=0;i<stops.length;i++){if(i===ALL)continue;const s=score(i,e,n);if(s<bs){bs=s;b=i;}}return b;};
-  return {stops,n:stops.length,ALL,FIELD,NEAR,HIGH,own,feet,score,best};
+  // 小地圖上點的位置算哪一站：先照上面的規則；都不像，就找 15 m 以內最近的導覽點
+  const near=(e,n)=>{let b=best(e,n);if(b<0){let bd=15;stops.forEach((s,i)=>{const q=Math.hypot(e-s.at[0],n-s.at[1]);if(i!==ALL&&q<bd){bd=q;b=i;}});}return b;};
+  return {stops,n:stops.length,ALL,FIELD,NEAR,HIGH,own,feet,score,best,near};
 })():null;
 // 遊戲座標 → 那一站的序號（不含遲滯；測試和小工具用）
 const tourAt=(x,y,z)=>!TOUR?-1:TOUR.ALL>=0&&y-HOME_Y>=TOUR.HIGH?TOUR.ALL:TOUR.best(x-MESH.ox,MESH.oz-z);
@@ -43,3 +45,34 @@ function tourStep(T,d,dt){
   if(T.cur>=0){T.dwell+=dt;
     if(!T.seen[T.cur]&&T.dwell>=0.8&&(d.st==='fly'||d.st==='takeoff'||d.st==='land')){T.seen[T.cur]=1;T.nSeen++;ev=T.nSeen===TOUR.n?'all':'seen';}}
   return ev;}
+
+// ---- 點哪一站，飛機就自動飛過去（command(S,'goto:站序號')；畫面上的點選在 62_導覽.js） ----
+// 停在哪：那一站導覽點的正上方，離所有東西（屋頂、樹、旗桿、光圈、地面）至少 GO_H 公尺的最低高度。
+// 怎麼飛：先煞停，原地升到「整條直線離所有東西至少 GO_PAD 公尺」的高度，直線平飛過去，到了再升降到要停的高度。這些數字都是自己定的
+const GO_H=8,GO_PAD=4;
+const topAt=(x,z)=>Math.max(0,meshTop(x,1e3,z));
+function gotoSpot(i){const s=TOUR.stops[i],x=s.at[0]+MESH.ox,z=MESH.oz-s.at[1];let y=topAt(x,z)+GO_H;
+  while(y<CEIL-10&&clearance(x,y,z,GO_H).d<GO_H-0.02)y+=0.5;return {x,y,z};}
+// 從 (x0,z0) 直線到 (x1,z1)、高度 y：沿路（每 1 m 看一次）離最近的東西有沒有 GO_PAD 公尺
+function lineOk(x0,z0,x1,z1,y){const n=Math.max(1,Math.ceil(Math.hypot(x1-x0,z1-z0)));
+  for(let k=0;k<=n;k++)if(clearance(x0+(x1-x0)*k/n,y,z0+(z1-z0)*k/n,GO_PAD).d<GO_PAD-1e-6)return false;return true;}
+function makeGoto(i){const p=gotoSpot(i);return {i,ph:0,x:p.x,y:p.y,z:p.z,yc:null,best:1e9,stuck:0};}
+// 回傳虛擬搖桿（和自動返航同一套寫法）；done＝到了，stuck＝連續 5 秒沒有更靠近（被擋住了）
+function stepGoto(Q,d,h){
+  const M=MODES[d.mode],hx=Q.x-d.x,hz=Q.z-d.z,dist=Math.hypot(hx,hz)||1e-6,sp=Math.hypot(d.vx,d.vz),cp=Math.cos(d.psi),sn=Math.sin(d.psi);
+  let vx=0,vz=0,vy=0,left;const hd=dist>3?Math.atan2(-hz,hx):d.psi,out={lx:0,ly:0,rx:0,ry:0,brake:false,done:false,stuck:false};
+  if(Q.ph===0){                                         // 煞停 → 算這趟要飛多高 → 原地升上去
+    if(Q.yc===null&&sp<1){if(dist<2)Q.ph=2;else{let y=Q.y;while(y<CEIL-5&&!lineOk(d.x,d.z,Q.x,Q.z,y))y+=1;Q.yc=y;}}
+    if(Q.yc!==null){vy=clamp((Q.yc-d.y)*1.2,0,M.up);if(d.y>Q.yc-0.6)Q.ph=1;}
+    left=2e3+(Q.yc===null?1e3+sp:Math.max(0,Q.yc-d.y));}
+  if(Q.ph===1){const v=Math.min(M.vh*0.8,dist*0.7+0.2);vx=hx/dist*v;vz=hz/dist*v;vy=clamp((Q.yc-d.y)*1.0,-M.dn,M.up);left=1e3+dist;if(dist<0.5&&sp<0.7)Q.ph=2;}
+  if(Q.ph===2){vx=clamp(hx*1.4,-2.5,2.5);vz=clamp(hz*1.4,-2.5,2.5);vy=clamp((Q.y-d.y)*1.2,-M.dn,M.up);left=dist+Math.abs(Q.y-d.y);if(Math.abs(Q.y-d.y)<0.3&&dist<0.8)out.done=true;}
+  if(left<Q.best-0.05){Q.best=left;Q.stuck=0;}else{Q.stuck+=h;if(Q.stuck>5)out.stuck=true;}
+  out.ry=clamp((vx*cp-vz*sn)/M.vh,-1,1);out.rx=clamp((vx*sn+vz*cp)/M.vh,-1,1);out.ly=clamp(vy>0?vy/M.up:vy/M.dn,-1,1);
+  out.lx=-clamp(2.2*wrapPi(hd-d.psi)/M.yaw,-1,1);return out;}
+// 畫面上點一下：沿著那條視線（起點、方向，遊戲座標）找到它碰到的地面、屋頂或樹頂，回傳那個位置算哪一站（−1＝都不是）
+function tourPick(ox,oy,oz,dx,dy,dz){
+  for(let t=0.5;t<450;t+=t<80?0.4:0.8){const x=ox+dx*t,y=oy+dy*t,z=oz+dz*t;
+    if(y<=topAt(x,z))return TOUR.best(x-MESH.ox,MESH.oz-z);
+    if(dy>=0&&y>60)break;}
+  return -1;}

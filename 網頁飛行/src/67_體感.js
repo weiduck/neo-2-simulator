@@ -41,7 +41,7 @@ function bodyFeed(lm,asp,dt){
   bodyStep(B,lm,asp,dt,ctx);BD.lm=lm;BD.asp=asp;BD.n++;
   if(!had&&B.cal){toast(ctx.ground?'校正好了：雙手舉高＝起飛':ctx.auto?'校正好了：自動飛行中，先放下再打平雙手＝換你飛':'校正好了：換你用身體飛','ok',2.6);beep(880,.08);}
   if(B.fire){if(finOn){command(S,'reset');handleEvents();}else onKey('KeyT');}
-  if(B.grab&&S.auto){command(S,S.auto);handleEvents();}             // 'demo'、'rth' 都是「再下一次＝取消」
+  if(B.grab&&S.auto){command(S,S.auto);handleEvents();}             // 'demo'、'rth'、'goto' 都是「再下一次＝取消」
   if(B.cal&&ctx.air&&!ctx.auto&&B.eng!==BD.pe){if(B.eng===2&&!B.fire&&!B.grab&&had)toast('體感接手','ok',1.1);else if(B.eng===1&&BD.pe===2)toast(B.lostT>0?'看不到你：先懸停':'先懸停：雙手打平＝接手','warn',2);}
   BD.pe=B.eng;bodyDraw();}
 function bodyTick(dt){
@@ -75,7 +75,7 @@ function bodyHint(d,R){
   if(!BD.on)return null;const B=BD.B;
   if(!B.cal)return ['體感：面對鏡頭，<b>雙手往兩邊打平</b>站好別動（看左邊的小畫面）',''];
   if(d.st==='crash'||d.st==='down')return null;
-  if(S.auto)return [(S.auto==='demo'?'自動示範中':'自動返航中')+'：手可以放下休息；<b>先放下、再打平雙手</b>＝換你飛',''];
+  if(S.auto)return [(S.auto==='demo'?'自動示範中':S.auto==='goto'?'自動飛行中':'自動返航中')+'：手可以放下休息；<b>先放下、再打平雙手</b>＝換你飛',''];
   if(d.st==='idle')return [(R.done?'自由飛行：':'')+'<b>雙手舉高</b>＝起飛'+(R.i===0&&!R.done?'，然後飛向橘色的 1 號光圈':''),''];
   if(d.st==='land')return B.eng===2?null:['自動降落中：手可以放著（<b>雙手打平</b>半秒＝接手）',''];
   if(B.eng!==2)return ['懸停中：<b>雙手打平</b>半秒＝接手操控','warn'];

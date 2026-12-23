@@ -42,6 +42,10 @@ function handleEvents(){
       case 'rth-off':toast('已取消返航','',1.4);break;
       case 'rth-low':toast('電量只夠飛回來了：自動返航（放開搖桿再動一下可以取消）','warn',4);beep(330,.2,.12,'square',.15);break;
       case 'rth-land':toast('到停機坪上方，開始降落','',2);break;
+      case 'goto-on':toast('自動飛往：'+TOUR.stops[S.goto.i].name,'',2.4);beep(700,.1);break;
+      case 'goto-done':toast('到了：'+TOUR.stops[S.goto.i].name,'ok',1.8);beep(880,.1);break;
+      case 'goto-off':toast('已取消自動飛行，換你飛','',1.5);break;
+      case 'goto-stuck':toast('被擋住了，已取消自動飛行','warn',2.6);beep(220,.2,.1,'square');break;
       case 'demo-on':assist=true;toast('自動示範：動一下搖桿就換你飛','',3);break;
       case 'demo-off':toast('換你飛','ok',1.6);break;
       case 'mode':toast(MODES[d.mode].name+'檔：最高 '+MODES[d.mode].vh+' m/s','',1.6);break;
@@ -76,7 +80,7 @@ function onKey(code){
 {const u=k=>{const q=new URLSearchParams(location.search);if(k)q.set('map',k);else q.delete('map');const s=q.toString();return location.pathname+(s?'?'+s:'')+location.hash;};
  $('mapPark').href=u('');$('mapSchool').href=u('school');$(IS_SCHOOL?'mapSchool':'mapPark').classList.add('on');
  if(IS_SCHOOL){document.body.classList.add('school');document.title='Neo 2 校園試飛';$('ttl').textContent='Neo 2 校園試飛';
-   $('intro').textContent='起飛後照順序穿過 10 個光圈，再回操場中央的停機坪降落，看花多少時間。也可以不管光圈，在校園上空自由飛：飛到哪一棟，左邊就會介紹那一棟（校園導覽，共 15 站）。';}}
+   $('intro').textContent='起飛後照順序穿過 10 個光圈，再回操場中央的停機坪降落，看花多少時間。也可以不管光圈，在校園上空自由飛：飛到哪一棟，左邊就會介紹那一棟（校園導覽，共 15 站）；點畫面上的站名或建築，飛機會自己飛過去。';}}
 $('btnStart').addEventListener('click',()=>begin(false));
 $('btnDemo').addEventListener('click',()=>begin(true));
 $('btnAgain').addEventListener('click',()=>{command(S,'reset');handleEvents();});
@@ -124,6 +128,7 @@ function updateHint(d,R){
   if(d.st==='crash'||d.st==='down')hint('摔機了，馬上重來…','warn');
   else if(bh)hint(bh[0],bh[1]);
   else if(S.auto==='demo')hint('自動示範中：動一下搖桿，或按 '+K('P')+' 就換你飛','');
+  else if(S.auto==='goto')hint('自動飛往 <b>'+TOUR.stops[S.goto.i].name+'</b>（'+Math.hypot(S.goto.x-d.x,S.goto.z-d.z).toFixed(0)+' m）'+(VW<560?'：動搖桿就取消':'：動一下搖桿就取消，也可以直接點別棟'),'');
   else if(S.auto==='rth')hint('自動返航中：'+(rc&&RC.kl>=0?'短按返航鍵、':'')+'動一下搖桿，或按 '+K('G')+' 取消','');
   else if(R.done)hint(d.st==='idle'?'自由飛行：'+TO+'，按 '+K('R')+' 重新計時':'自由飛行：按 '+K('R')+' 重新計時','');
   else if(d.st==='idle')hint(TO+(R.i===0?'，然後飛向橘色的 1 號光圈':''),'');
@@ -194,11 +199,12 @@ function tick(dt){
   updateGates(R,tNow);updateBlob(d);
   renderer.render(scene,cam);frames++;
   updateHint(d,R);updateHUD(S,gim,camMode,dt,tNow);updatePointer(S,started&&!finOn&&d.st!=='down'&&d.st!=='crash');tourLabels(started&&!finOn);
+  if(drag.tap){const p=drag.tap;drag.tap=null;tourTap(p[0],p[1]);}                    // 畫面上點了一下：點到哪一站就自動飛過去（校園導覽）
   motorSound(d.rpm,cam.position.distanceTo(drone.position),d.thr);}
 function frame(now){requestAnimationFrame(frame);const dt=clamp((now-last)/1000,0.001,0.1);last=now;tick(dt);}
 
 // ---- 測試用的掛勾（玩的時候用不到） ----
-window.__neo={MAP_ID,MESH,TOUR,TR,tourAt,S,U,RC,WS,wsPick,wsAuto,wsClose,command,onKey,tick,handleEvents,GATES,
+window.__neo={MAP_ID,MESH,TOUR,TR,TL,tourAt,tourGo,tourTap,cam,S,U,RC,WS,wsPick,wsAuto,wsClose,command,onKey,tick,handleEvents,GATES,
   BD,BK,bodyStart,bodyStop,bodyFeed,bodyFake(){bodyStop();BD.B=makeBody();BD.fake=true;BD.on=true;BD.pe=1;bodyUi(true);},   // 體感測試：不開鏡頭，骨架由外面餵 bodyFeed(lm,asp,dt)
   get state(){const d=S.d,R=S.R;return {st:d.st,x:+d.x.toFixed(2),y:+d.y.toFixed(2),z:+d.z.toFixed(2),psi:+d.psi.toFixed(3),
     v:+Math.hypot(d.vx,d.vz).toFixed(2),vy:+d.vy.toFixed(2),mode:d.mode,batt:+d.batt.toFixed(3),gate:R.i,t:+R.t.toFixed(2),done:R.done,auto:S.auto,crashes:S.crashes,hits:hitN,
