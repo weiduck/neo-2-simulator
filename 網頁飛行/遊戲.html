@@ -62,7 +62,9 @@ kbd{font:700 9px/1 ui-monospace,Menlo,monospace;background:rgba(255,255,255,.22)
 .card p{margin:6px 0;font-size:13px;line-height:1.65;opacity:.94}
 .card ul{margin:6px 0 8px;padding:0;list-style:none;font-size:13px;line-height:1.95}
 .card .ft{font-size:11px;line-height:1.6;opacity:.66;margin-top:10px}
-.card p.rc{background:rgba(190,60,20,.42);border-radius:9px;padding:7px 11px;opacity:1}.card p.rc.ok{background:rgba(20,110,70,.5)}#rcb{display:block;color:#9cf5a8;margin-top:2px}
+.card p.rc{background:rgba(190,60,20,.42);border-radius:9px;padding:7px 11px;opacity:1}.card p.rc.ok{background:rgba(20,110,70,.5)}
+.card p.rc.ws{background:rgba(255,255,255,.09);align-items:center;gap:10px;line-height:1.55}.card p.rc.ws.warn{background:rgba(190,60,20,.42)}
+.btn.sm{font-size:13px;padding:8px 12px;white-space:nowrap;flex:none;background:#2f7fd0}.card p.no{font-size:12px;opacity:.7}#rcb{display:block;color:#9cf5a8;margin-top:2px}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
 .btn{border-radius:10px;background:#e8651b;font-size:15px;font-weight:700;padding:11px 20px}
 .btn.sub{background:rgba(255,255,255,.16)}
@@ -129,6 +131,8 @@ kbd{font:700 9px/1 ui-monospace,Menlo,monospace;background:rgba(255,255,255,.22)
       <li>手機：用畫面下方兩個搖桿和右上的按鈕。放開搖桿會自動煞車定點。</li>
     </ul>
     <p id="rcTip" class="rc" style="display:none"></p>
+    <p id="wsBox" class="rc ws" style="display:none"><button class="btn sm" id="btnRc">連接 DJI 遙控器</button><span id="wsMsg"></span></p>
+    <p id="wsNo" class="no" style="display:none">有 DJI RC-N3 遙控器？用 Chrome 或 Edge 電腦版開這一頁，就能接上它飛。</p>
     <div class="row"><button class="btn" id="btnStart">開始飛行</button><button class="btn sub" id="btnDemo">先看自動示範</button></div>
     <div class="ft">非官方的同好作品，和 DJI 沒有關係；DJI、Neo 是 DJI 的商標。照官方規格做的：機身尺寸、普通檔 8 m/s、運動檔 12 m/s、各檔升降速度、帶保護罩懸停約 16.5 分鐘、鏡頭俯仰 −90°～70°、第一人稱視野 119.8°。估的：平穩檔水平速度、傾角、加速和煞車手感、耗電隨速度的變化。公園、光圈、限高 120 m 和 190 m 範圍是遊戲設定。</div>
   </div>
@@ -147,7 +151,7 @@ kbd{font:700 9px/1 ui-monospace,Menlo,monospace;background:rgba(255,255,255,.22)
       <li><span class="k">Q</span><span class="k">E</span> 鏡頭往下、往上　<span class="k">X</span> 鏡頭回正</li>
       <li><span class="k">G</span> 自動返航　<span class="k">P</span> 自動示範　<span class="k">R</span> 重來　<span class="k">N</span> 聲音</li>
       <li>右搖桿也可以用 <span class="k">I</span><span class="k">K</span><span class="k">J</span><span class="k">L</span>；接手把也能飛。</li>
-      <li>DJI 遙控器（RC-N3）：線上版接不到。把專案下載到自己的電腦，用裡面的「開始遙控器飛行」打開才接得上。左桿往上推住＝起飛；降到地面後左桿往下拉住＝停槳。</li>
+      <li>DJI 遙控器（RC-N3）：用 Chrome 或 Edge 電腦版開這一頁，USB 線接上、遙控器開機，按開始畫面的「連接 DJI 遙控器」或按 <span class="k">U</span>，在跳出的清單選遙控器（RC-N3 顯示成 C5，有兩個的話，選了沒反應就換另一個）。<b>先確認真的無人機是關機的。</b>左桿往上推住＝起飛；降到地面後左桿往下拉住＝停槳。</li>
       <li>遙控器返航鍵：按住 1 秒＝自動返航，短按＝急停懸停，返航中短按＝取消。第一次按的那顆鍵會被記成返航鍵；記錯了按 <span class="k">B</span> 重新認。</li>
       <li>自動返航三種：自己按（<span class="k">G</span> 或返航鍵）、電量只夠飛回來、遙控器斷訊超過 6 秒。先升到 30 m 再飛回停機坪降落；離停機坪不到 5 m 直接降落。</li>
     </ul>

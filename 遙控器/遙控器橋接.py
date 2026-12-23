@@ -9,8 +9,10 @@
 #   2. 每秒問遙控器 60 次搖桿位置（只送「讀通道值」這個查詢，不開模擬器模式、不改遙控器設定）
 #   3. 每秒問 30 次「硬體偵測資訊」（也是只讀查詢），從裡面看按鍵有沒有被按；返航鍵是哪一位要按一次才認得，記在 按鍵.json
 #   4. 把搖桿值和返航鍵狀態用 /rc（server-sent events）一直推給遊戲頁面
+# 只有遊戲頁面開著（有人在聽 /rc）的時候才占著遙控器，而且是獨占；頁面關掉幾秒後就放開。
+# 這樣橋接放在背景跑，也不會擋到「網頁自己用 USB 讀遙控器」（線上版用 Chrome、Edge 的做法）。同一支遙控器一次只能給一個程式讀。
 # 哪個通道對哪支桿、要不要反向，可以改同資料夾的 設定.json（改了存檔就生效，不用重開）。
-import os, sys, time, json, glob, struct, select, threading, subprocess, re
+import os, sys, time, json, glob, struct, select, threading, subprocess, re, fcntl, termios
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs
 
@@ -84,6 +86,9 @@ class State:
         self.cv = threading.Condition(); self.n = 0
         self.ok = False; self.port = None; self.raw = [1024] * 8; self.t = 0.0
         self.lo = [1024] * 8; self.hi = [1024] * 8; self.rate = 0.0; self.fake = False
+        self.clients = 0; self.want = 0.0          # 正在聽 /rc 的頁面數；want＝最晚到什麼時候還要占著遙控器
+    def wanted(self):
+        return self.clients > 0 or time.time() < self.want
     def put(self, raw):
         with self.cv:
             self.raw = raw; self.ok = True; self.t = time.time(); self.n += 1
@@ -235,7 +240,11 @@ def probe(path, sec=0.5):
     """開埠、問幾次，有回搖桿值就把 fd 留著回傳；沒有就關掉回傳 None。"""
     try: fd = open_raw(path)
     except OSError as e:
-        log('開不了', path, e.strerror); return None
+        if time.time() - getattr(probe, 'told', 0) > 30:
+            probe.told = time.time(); log('開不了', path, e.strerror, '（別的程式正在用它的話，例如開著線上版的瀏覽器分頁，先關掉那邊）')
+        return None
+    try: fcntl.ioctl(fd, termios.TIOCEXCL)             # 獨占：我們開著的時候別的程式開不了這個埠，不會兩邊搶同一份資料
+    except OSError: pass
     buf = b''; t0 = time.time(); nxt = t0
     try:
         while time.time() - t0 < sec:
@@ -252,8 +261,12 @@ def probe(path, sec=0.5):
     return None
 
 def serial_loop(fixed=None):
-    told = 0
+    told = 0; idle = False
     while True:
+        if not ST.wanted():                             # 沒有頁面在用：不占著遙控器
+            if not idle: idle = True; log('沒有遊戲頁面開著，不占用遙控器（開 http://127.0.0.1 那一頁就會接上）')
+            time.sleep(0.3); continue
+        idle = False
         fd = None; path = None
         for p in ([fixed] if fixed else dji_ports()):
             fd = probe(p)
@@ -297,6 +310,7 @@ def serial_loop(fixed=None):
                 now = time.time()
                 if now - t_rate >= 2.0: ST.rate = cnt / (now - t_rate); cnt = 0; t_rate = now
                 if now - last_rx > 1.0: why = '（1 秒沒回應）'; break
+                if not ST.wanted(): why = '（遊戲頁面都關了，放開遙控器）'; break
         except OSError as e:
             why = '（%s）' % e.strerror
         try: os.close(fd)
@@ -341,7 +355,9 @@ class H(SimpleHTTPRequestHandler):
         u = urlparse(self.path)
         if u.path == '/rc': return self.sse()
         if u.path == '/rc.json':
-            m = ST.msg(); m.update(port=ST.port, rate=round(ST.rate, 1), lo=ST.lo, hi=ST.hi); return self._json(m)
+            if not ST.wanted(): ST.want = time.time() + 3; time.sleep(1.2)      # 有人來問狀態：接上遙控器幾秒再回答
+            else: ST.want = max(ST.want, time.time() + 3)
+            m = ST.msg(); m['clients'] = ST.clients; m.update(port=ST.port, rate=round(ST.rate, 1), lo=ST.lo, hi=ST.hi); return self._json(m)
         if u.path == '/%E5%81%87' or u.path == '/假':
             if not ST.fake: self.send_error(404); return
             q = parse_qs(u.query); raw = list(ST.raw)
@@ -366,6 +382,7 @@ class H(SimpleHTTPRequestHandler):
     def sse(self):
         self.send_response(200); self.send_header('Content-Type', 'text/event-stream'); self.send_header('X-Accel-Buffering', 'no'); self.end_headers()
         last = -1; t_send = 0
+        with ST.cv: ST.clients += 1
         try:
             self.wfile.write(b'retry: 1000\n\n')
             while True:
@@ -378,6 +395,8 @@ class H(SimpleHTTPRequestHandler):
                     self.wfile.write(('data: ' + json.dumps(m) + '\n\n').encode('utf-8')); self.wfile.flush(); t_send = now
         except (BrokenPipeError, ConnectionResetError, OSError):
             pass
+        finally:
+            with ST.cv: ST.clients -= 1; ST.want = max(ST.want, time.time() + 3)     # 重新整理頁面的那一兩秒不放開
 
 class Server(ThreadingHTTPServer):
     daemon_threads = True; allow_reuse_address = True

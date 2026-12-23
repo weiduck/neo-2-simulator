@@ -62,7 +62,9 @@ kbd{font:700 9px/1 ui-monospace,Menlo,monospace;background:rgba(255,255,255,.22)
 .card p{margin:6px 0;font-size:13px;line-height:1.65;opacity:.94}
 .card ul{margin:6px 0 8px;padding:0;list-style:none;font-size:13px;line-height:1.95}
 .card .ft{font-size:11px;line-height:1.6;opacity:.66;margin-top:10px}
-.card p.rc{background:rgba(190,60,20,.42);border-radius:9px;padding:7px 11px;opacity:1}.card p.rc.ok{background:rgba(20,110,70,.5)}#rcb{display:block;color:#9cf5a8;margin-top:2px}
+.card p.rc{background:rgba(190,60,20,.42);border-radius:9px;padding:7px 11px;opacity:1}.card p.rc.ok{background:rgba(20,110,70,.5)}
+.card p.rc.ws{background:rgba(255,255,255,.09);align-items:center;gap:10px;line-height:1.55}.card p.rc.ws.warn{background:rgba(190,60,20,.42)}
+.btn.sm{font-size:13px;padding:8px 12px;white-space:nowrap;flex:none;background:#2f7fd0}.card p.no{font-size:12px;opacity:.7}#rcb{display:block;color:#9cf5a8;margin-top:2px}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
 .btn{border-radius:10px;background:#e8651b;font-size:15px;font-weight:700;padding:11px 20px}
 .btn.sub{background:rgba(255,255,255,.16)}
@@ -129,6 +131,8 @@ kbd{font:700 9px/1 ui-monospace,Menlo,monospace;background:rgba(255,255,255,.22)
       <li>手機：用畫面下方兩個搖桿和右上的按鈕。放開搖桿會自動煞車定點。</li>
     </ul>
     <p id="rcTip" class="rc" style="display:none"></p>
+    <p id="wsBox" class="rc ws" style="display:none"><button class="btn sm" id="btnRc">連接 DJI 遙控器</button><span id="wsMsg"></span></p>
+    <p id="wsNo" class="no" style="display:none">有 DJI RC-N3 遙控器？用 Chrome 或 Edge 電腦版開這一頁，就能接上它飛。</p>
     <div class="row"><button class="btn" id="btnStart">開始飛行</button><button class="btn sub" id="btnDemo">先看自動示範</button></div>
     <div class="ft">非官方的同好作品，和 DJI 沒有關係；DJI、Neo 是 DJI 的商標。照官方規格做的：機身尺寸、普通檔 8 m/s、運動檔 12 m/s、各檔升降速度、帶保護罩懸停約 16.5 分鐘、鏡頭俯仰 −90°～70°、第一人稱視野 119.8°。估的：平穩檔水平速度、傾角、加速和煞車手感、耗電隨速度的變化。公園、光圈、限高 120 m 和 190 m 範圍是遊戲設定。</div>
   </div>
@@ -147,7 +151,7 @@ kbd{font:700 9px/1 ui-monospace,Menlo,monospace;background:rgba(255,255,255,.22)
       <li><span class="k">Q</span><span class="k">E</span> 鏡頭往下、往上　<span class="k">X</span> 鏡頭回正</li>
       <li><span class="k">G</span> 自動返航　<span class="k">P</span> 自動示範　<span class="k">R</span> 重來　<span class="k">N</span> 聲音</li>
       <li>右搖桿也可以用 <span class="k">I</span><span class="k">K</span><span class="k">J</span><span class="k">L</span>；接手把也能飛。</li>
-      <li>DJI 遙控器（RC-N3）：線上版接不到。把專案下載到自己的電腦，用裡面的「開始遙控器飛行」打開才接得上。左桿往上推住＝起飛；降到地面後左桿往下拉住＝停槳。</li>
+      <li>DJI 遙控器（RC-N3）：用 Chrome 或 Edge 電腦版開這一頁，USB 線接上、遙控器開機，按開始畫面的「連接 DJI 遙控器」或按 <span class="k">U</span>，在跳出的清單選遙控器（RC-N3 顯示成 C5，有兩個的話，選了沒反應就換另一個）。<b>先確認真的無人機是關機的。</b>左桿往上推住＝起飛；降到地面後左桿往下拉住＝停槳。</li>
       <li>遙控器返航鍵：按住 1 秒＝自動返航，短按＝急停懸停，返航中短按＝取消。第一次按的那顆鍵會被記成返航鍵；記錯了按 <span class="k">B</span> 重新認。</li>
       <li>自動返航三種：自己按（<span class="k">G</span> 或返航鍵）、電量只夠飛回來、遙控器斷訊超過 6 秒。先升到 30 m 再飛回停機坪降落；離停機坪不到 5 m 直接降落。</li>
     </ul>
@@ -520,6 +524,91 @@ function stepGame(S,u,h){
   if(d.st==='down'){S.downT+=h;if(S.downT>2.2)respawn(S);}else S.downT=0;
 }
 
+// ================= 15 遙控器封包：DJI 遙控器的 DUML 封包、搖桿換算、按鍵判讀 =================
+// 照 遙控器/duml.py 和 遙控器/遙控器橋接.py 移植成 JavaScript，給「網頁直接讀遙控器」（65_遙控器直連.js）用。
+// 這一檔不碰畫面也不碰 USB，node 也能跑（測試_遙控器.mjs）。
+// 對遙控器只會送兩種查詢，都是「讀」：0x06/0x01 讀搖桿通道值、0x06/0x27 讀硬體偵測資訊（裡面有按鍵）。不送任何會改設定的指令。
+const DJI_VID=0x2ca3,RCN3_PID=0x1020;                      // USB 廠商代碼＝DJI；產品代碼 0x1020＝實測過的 RC-N3
+// ---- 檢查碼和組包 ----
+function dumlCrc8(a,n){let c=0x77;for(let i=0;i<n;i++){c^=a[i];for(let k=0;k<8;k++)c=c&1?(c>>1)^0x8C:c>>1;}return c;}        // 檔頭：CRC-8/MAXIM 的表，起始值 0x77
+function dumlCrc16(a,n){let c=0x3692;for(let i=0;i<n;i++){c^=a[i];for(let k=0;k<8;k++)c=c&1?(c>>1)^0x8408:c>>1;}return c;}   // 整包：多項式 0x8408，起始值 0x3692
+function dumlPack(src,dst,seq,type,set,id,payload){
+  const pl=payload||[],n=13+pl.length,p=new Uint8Array(n);
+  p[0]=0x55;p[1]=n&0xFF;p[2]=(n>>8)|0x04;p[3]=dumlCrc8(p,3);p[4]=src;p[5]=dst;p[6]=seq&0xFF;p[7]=seq>>8;p[8]=type;p[9]=set;p[10]=id;p.set(pl,11);
+  const c=dumlCrc16(p,n-2);p[n-2]=c&0xFF;p[n-1]=c>>8;return p;}
+// ---- 拆包：序列埠來的資料是一段一段的，一包可能被切成兩段；回傳的函式每餵一段就吐出這段湊齊的完整封包 ----
+function dumlSplitter(){
+  let buf=new Uint8Array(0);
+  return function(chunk){
+    let b=chunk;if(buf.length){b=new Uint8Array(buf.length+chunk.length);b.set(buf);b.set(chunk,buf.length);}
+    const out=[],n=b.length;let i=0;buf=new Uint8Array(0);
+    for(;;){const j=b.indexOf(0x55,i);
+      if(j<0)break;
+      if(n-j<4){buf=b.slice(j);break;}
+      const ln=b[j+1]|((b[j+2]&3)<<8);
+      if(ln<13||dumlCrc8(b.subarray(j,j+3),3)!==b[j+3]){i=j+1;continue;}
+      if(n-j<ln){buf=b.slice(j);break;}
+      if(dumlCrc16(b.subarray(j,j+ln),ln-2)===(b[j+ln-2]|(b[j+ln-1]<<8))){out.push(b.slice(j,j+ln));i=j+ln;}else i=j+1;}
+    if(buf.length>8192)buf=new Uint8Array(0);
+    return out;};}
+function dumlParse(f){return{src:f[4],dst:f[5],seq:f[6]|(f[7]<<8),type:f[8],set:f[9],id:f[10],payload:f.subarray(11,f.length-2)};}
+// ---- 兩個查詢（內容固定，和 Python 版一字不差） ----
+const RC_Q_STICK=dumlPack(0x0a,0x06,0x34eb,0x40,0x06,0x01);   // 讀搖桿通道值
+const RC_Q_KEYS=dumlPack(0x0a,0x06,0x34ec,0x40,0x06,0x27);    // 讀硬體偵測資訊（RC-N3 回 45 bytes，按鍵在裡面）
+// ---- 搖桿：回覆內容位移 2,5,8,…,23 各是一個 16 位元數值，中心 1024、行程 ±660 ----
+const RC_CH=['rh','rv','lv','lh','cam','c5','c6','c7'];        // 前五個照 RC-N1 的公開逆向結果命名，後三個用途不明
+const RC_MAP={lx:['lh',1],ly:['lv',1],rx:['rh',1],ry:['rv',1],cam:['cam',1]};   // DJI 預設「美國手」：左桿＝升降＋轉向，右桿＝前後＋左右
+function rcRaw8(pl){const r=[];for(let i=0;i<8;i++)r.push(pl[2+3*i]|(pl[3+3*i]<<8));return r;}
+function rcAxes(raw,map){
+  map=map||RC_MAP;const out={},DZ=0.03;
+  for(const k in map){let x=(raw[RC_CH.indexOf(map[k][0])]-1024)/660*map[k][1];x=x<-1?-1:x>1?1:x;
+    x=Math.abs(x)<DZ?0:(x-(x>0?DZ:-DZ))/(1-DZ);out[k]=Math.round(x*1000)/1000;}
+  return out;}
+// ---- 按鍵：從「硬體偵測資訊」看哪些位元和一開始不一樣 ----
+// RC-N3 實測：返航鍵＝第 18 位元組的 0x80（位元 151），按著才亮；第 1–4 位元組是「這顆鍵按過了」的旗標，亮了就不回去。
+// 還不認得返航鍵時，第一個「變了又變回來」的位元就記成返航鍵。
+const RCK_SKIP=i=>i===0||(i>=5&&i<=14)||i===19||i===20;       // 0＝狀態碼，5–14＝五個類比量，19–20＝會慢慢變的數值
+const RCK_MIN=0.01,RCK_ABSORB=6;                              // 至少變這麼久才算按鍵；變了這麼多秒沒回來的當成撥桿或旗標
+function makeRcKeys(rth){
+  const K={base:null,last:null,t:-1e9,down:new Map(),noisy:new Set(),chg:new Map(),rth:rth>=0?rth:-1,learnN:0};
+  K.feed=(b,now)=>{
+    K.t=now;
+    if(!K.base||b.length!==K.base.length){K.base=Uint8Array.from(b);K.last=Uint8Array.from(b);K.down.clear();return;}
+    let same=true;for(let i=0;i<b.length;i++)if(b[i]!==K.last[i]){same=false;break;}
+    if(!same){                                               // 一直在變的位元組是類比量，不是按鍵
+      for(let i=0;i<b.length;i++){if(b[i]===K.last[i]||RCK_SKIP(i)||K.noisy.has(i))continue;
+        let q=K.chg.get(i);if(!q){q=[];K.chg.set(i,q);}q.push(now);while(q.length&&now-q[0]>10)q.shift();
+        if(q.length>=30){K.noisy.add(i);for(const bit of [...K.down.keys()])if(bit>>3===i)K.down.delete(bit);}}
+      K.last=Uint8Array.from(b);}
+    const cur=new Set();
+    for(let i=0;i<b.length;i++){if(RCK_SKIP(i)||K.noisy.has(i))continue;const x=b[i]^K.base[i];if(x)for(let k=0;k<8;k++)if(x>>k&1)cur.add(i*8+k);}
+    const rel=[];
+    for(const bit of cur)if(!K.down.has(bit))K.down.set(bit,now);
+    for(const [bit,t0] of [...K.down])if(!cur.has(bit)){K.down.delete(bit);rel.push([bit,now-t0]);}
+    for(const [bit,t0] of [...K.down])if(now-t0>RCK_ABSORB&&bit!==K.rth){K.base[bit>>3]^=1<<(bit&7);K.down.delete(bit);}
+    if(K.rth<0&&rel.length===1&&rel[0][1]>=RCK_MIN){K.rth=rel[0][0];K.learnN++;}};
+  K.alive=now=>now-K.t<0.6;
+  K.pressed=now=>K.rth>=0&&K.down.has(K.rth)&&now-K.t<0.6;
+  K.forget=()=>{K.rth=-1;};
+  return K;}
+// ---- 一條連線：把收到的位元組變成遊戲要的那一包（格式和本機橋接程式推給遊戲的一樣） ----
+// o.keys＝要不要問按鍵（只對 RC-N3 問）、o.rth＝之前記住的返航鍵位元（沒有就 -1）。時間 now 由呼叫的人給，單位秒。
+function makeRcLink(o){
+  o=o||{};
+  const L={split:dumlSplitter(),keys:makeRcKeys(o.rth),useKeys:!!o.keys,raw:[1024,1024,1024,1024,1024,1024,1024,1024],t:-1e9,n:0,nk:0,nx:0};
+  L.query=RC_Q_STICK;
+  if(L.useKeys){L.query=new Uint8Array(RC_Q_STICK.length+RC_Q_KEYS.length);L.query.set(RC_Q_STICK);L.query.set(RC_Q_KEYS,RC_Q_STICK.length);}
+  L.rx=(chunk,now)=>{let got=0;
+    for(const f of L.split(chunk)){const p=dumlParse(f),re=p.set===0x06&&(p.type&0x80);
+      if(re&&p.id===0x01&&p.payload.length>=25){L.raw=rcRaw8(p.payload);L.t=now;L.n++;got++;}
+      else if(re&&p.id===0x27&&p.payload.length>=16&&L.useKeys){L.keys.feed(p.payload,now);L.nk++;got++;}
+      else L.nx++;}
+    return got;};
+  L.msg=now=>{const ok=now-L.t<0.5,a=rcAxes(L.raw,o.map),k=L.keys;                 // 資料停了半秒就當斷線
+    return{lx:ok?a.lx:0,ly:ok?a.ly:0,rx:ok?a.rx:0,ry:ok?a.ry:0,cam:ok?a.cam:0,ok,raw:L.raw,
+      kb:L.useKeys&&k.alive(now)?1:0,rth:ok&&k.pressed(now)?1:0,kl:k.rth,kn:k.learnN};};
+  return L;}
+
 // ================= 30 基礎：three.js、畫面、燈光、天空、輸入 =================
 const $=id=>document.getElementById(id);
 const QS=new URLSearchParams(location.search),local=QS.get('local')==='1';
@@ -826,16 +915,18 @@ for(const side of['l','r']){const el=$('s'+side),t=touch[side];
   const end=e=>{if(e.pointerId===t.id){t.id=-1;t.x=t.y=0;}};el.addEventListener('pointerup',end);el.addEventListener('pointercancel',end);}
 let padOK=true;const padPrev=[];
 const expo=v=>v*(0.4+0.6*Math.abs(v)),dz=v=>Math.abs(v)<0.12?0:(v-Math.sign(v)*0.12)/0.88;
-// ---- 真的遙控器（DJI RC-N3）：本機的橋接程式（遙控器/遙控器橋接.py）用 rc 這個網址把搖桿值一直推進來 ----
-// 只有從本機網址（127.0.0.1）開這一頁才會去連；線上版、手機上都不會連，也不受影響。
-// 按鍵：kb＝讀得到按鍵資料、rth＝返航鍵正被按著、kl＝橋接認到的返航鍵（-1＝還沒認）、kn＝認鍵次數（變大＝剛認到）
-const RC={ok:false,seen:false,t:-1e9,lx:0,ly:0,rx:0,ry:0,cam:0,was:null,upT:0,armed:true,n:0,
+// ---- 真的遙控器（DJI RC-N3）：搖桿值有兩條路進來，都交給 rcFeed() ----
+//   sse＝本機的橋接程式（遙控器/遙控器橋接.py）用 rc 這個網址一直推進來；只有從本機網址（127.0.0.1）開這一頁才會去連。
+//   usb＝網頁自己用 Web Serial 讀（65_遙控器直連.js）；線上版走這條，Chrome、Edge 電腦版才有。
+// 一包的內容：lx ly rx ry cam＝−1～1、ok＝遙控器有在回、kb＝讀得到按鍵資料、rth＝返航鍵正被按著、kl＝認到的返航鍵（-1＝還沒認）、kn＝認鍵次數（變大＝剛認到）
+const RC={ok:false,seen:false,via:'',t:-1e9,lx:0,ly:0,rx:0,ry:0,cam:0,was:null,upT:0,armed:true,n:0,
   kb:false,rth:false,kl:-1,kn:-1,learned:false,prev:false,hT:0,fired:false,brakeT:0,lostT:0,used:false,tip:''};
+function rcFeed(m){RC.seen=true;RC.ok=!!m.ok;RC.lx=+m.lx||0;RC.ly=+m.ly||0;RC.rx=+m.rx||0;RC.ry=+m.ry||0;RC.cam=+m.cam||0;RC.t=performance.now();RC.n++;
+  RC.kb=!!m.kb;RC.rth=!!m.rth;RC.kl=typeof m.kl==='number'?m.kl:-1;const kn=m.kn|0;if(RC.kn>=0&&kn>RC.kn)RC.learned=true;RC.kn=kn;}
 try{if(/^(127\.0\.0\.1|localhost)$/.test(location.hostname)&&typeof EventSource!=='undefined'){
   const es=new EventSource('rc');
-  es.onmessage=e=>{try{const m=JSON.parse(e.data);RC.seen=true;RC.ok=!!m.ok;RC.lx=+m.lx||0;RC.ly=+m.ly||0;RC.rx=+m.rx||0;RC.ry=+m.ry||0;RC.cam=+m.cam||0;RC.t=performance.now();RC.n++;
-      RC.kb=!!m.kb;RC.rth=!!m.rth;RC.kl=typeof m.kl==='number'?m.kl:-1;const kn=m.kn|0;if(RC.kn>=0&&kn>RC.kn)RC.learned=true;RC.kn=kn;}catch(_){}};
-  es.onerror=()=>{RC.ok=false;};}}catch(_){}
+  es.onmessage=e=>{if(RC.via==='usb')return;try{const m=JSON.parse(e.data);RC.via='sse';rcFeed(m);}catch(_){}};   // 網頁已經自己接上遙控器時，以它為準
+  es.onerror=()=>{if(RC.via==='sse')RC.ok=false;};}}catch(_){}
 const rcLive=()=>RC.ok&&performance.now()-RC.t<700;
 function readInput(dt){
   const k=keys,slow=(k.ShiftLeft||k.ShiftRight)?0.4:1;
@@ -935,6 +1026,114 @@ function updateHUD(S,gim,camMode,dt,t){
   $('bRth').classList.toggle('on',S.auto==='rth');$('bDemo').classList.toggle('on',S.auto==='demo');
   drawMini(S,t);}
 
+// ================= 65 遙控器直連：網頁自己讀 DJI 遙控器（Web Serial；Chrome、Edge 電腦版才有） =================
+// 線上版沒有本機的橋接程式，所以讓網頁直接開遙控器的 USB 序列埠：
+//   按「連接 DJI 遙控器」（或按 U）→ 瀏覽器跳出清單 → 選遙控器。選過一次瀏覽器會記得，下次開這一頁會自己連上。
+// 只送兩種「讀」的查詢（見 15_遙控器封包.js），每秒 60 次；按鍵那一種只對實測過的 RC-N3 送。
+// 讀到的值走 60_介面.js 的 rcFeed()，和本機橋接程式推進來的是同一條路，後面的起飛、返航鍵、斷訊返航都共用。
+// 同一支遙控器一次只能給一個程式讀：本機橋接程式開著、而且有頁面在用它時，這裡會開不了埠。
+const WS={can:false,st:'off',note:'',ui:'',port:null,reader:null,writer:null,link:null,rd:null,timer:0,busy:false,gen:0,t0:0,saved:-1,auto:false,fine:false};
+// st：off＝沒連、opening＝正在開、on＝開著而且有回應、quiet＝開著但沒回應、lost＝本來連著後來不見了、err＝開不了
+try{WS.can=typeof navigator!=='undefined'&&!!navigator.serial&&typeof navigator.serial.requestPort==='function';}catch(_){}
+try{WS.fine=matchMedia('(hover:hover) and (pointer:fine)').matches;}catch(_){}
+const WS_KEY='neo2sim-rc-rth';                                 // 認到的返航鍵記在瀏覽器裡（本機橋接是記在 按鍵.json）
+const WS_INTRO='有 DJI RC-N3 遙控器？USB 線接上電腦、遙控器開機，就能拿它飛。<b>先確認真的無人機是關機的</b>（推桿的訊號也會傳給真機）。只在 RC-N3 試過。';
+const wsNow=()=>performance.now()/1000;
+function wsLoadRth(){try{const v=parseInt(localStorage.getItem(WS_KEY),10);return v>=0&&v<512?v:-1;}catch(_){return -1;}}
+function wsSaveRth(v){try{if(v>=0)localStorage.setItem(WS_KEY,String(v));else localStorage.removeItem(WS_KEY);}catch(_){}}
+function wsSay(msg,cls){WS.note=msg;if(msg&&document.body.classList.contains('play'))toast(msg.replace(/<[^>]+>/g,''),cls||'',4.5);}
+
+async function wsClose(st,fromRead){
+  WS.gen++;clearInterval(WS.timer);WS.timer=0;
+  const port=WS.port,reader=WS.reader,writer=WS.writer,rd=WS.rd;WS.port=WS.reader=WS.writer=WS.link=WS.rd=null;
+  WS.st=st||'off';if(RC.via==='usb')RC.via='';
+  try{if(reader)await reader.cancel();}catch(_){}
+  if(rd&&!fromRead){try{await rd;}catch(_){}}                    // 等讀取迴圈把鎖放掉，不然埠關不起來
+  try{if(writer)writer.releaseLock();}catch(_){}
+  try{if(port)await port.close();}catch(_){}}
+
+async function wsRead(port,L,gen){
+  let lost=false,empty=0;
+  try{while(port.readable&&gen===WS.gen&&!lost){
+      const reader=WS.reader=port.readable.getReader();let got=false;
+      try{for(;;){const r=await reader.read();if(r.done)break;const v=r.value;if(!v||!v.length)continue;got=true;
+          const now=wsNow();L.rx(v,now);
+          if(now-L.t<0.5){RC.via='usb';rcFeed(L.msg(now));}
+          if(L.keys.rth!==WS.saved){WS.saved=L.keys.rth;wsSaveRth(WS.saved);}}}
+      catch(e){if(!e||e.name==='NetworkError'||e.name==='InvalidStateError')lost=true;}   // 裝置不見了；其他讀取錯誤（溢位之類）換一個 reader 繼續
+      finally{try{reader.releaseLock();}catch(_){}}
+      empty=got?0:empty+1;if(empty>5)lost=true;}}
+  catch(_){lost=true;}
+  if(gen===WS.gen){                                             // 不是我們自己關的：線被拔掉，或遙控器關機
+    await wsClose('lost',true);wsSay('遙控器斷線了。USB 線接回去會自己重連；沒有的話再按一次「重新連接遙控器」。','warn');}}
+
+async function wsOpen(port,how){                                // how：pick＝使用者剛選的；auto＝之前允許過，自動重連
+  const gen=++WS.gen;WS.st='opening';
+  let info={};try{info=port.getInfo()||{};}catch(_){}
+  try{await port.open({baudRate:115200});}                      // USB 虛擬序列埠，鮑率其實沒作用，照本機橋接寫 115200
+  catch(e){if(gen!==WS.gen)return false;WS.st=how==='pick'?'err':'off';
+    if(how==='pick')wsSay('開不了這個埠：多半是別的程式正在用遙控器（本機的「開始遙控器飛行」，或另一個開著這個遊戲的分頁）。把那邊關掉再按一次。','warn');
+    return false;}
+  if(gen!==WS.gen){try{await port.close();}catch(_){}return false;}
+  const L=makeRcLink({keys:(info.usbProductId|0)===RCN3_PID,rth:wsLoadRth()});
+  WS.port=port;WS.link=L;WS.saved=L.keys.rth;WS.t0=wsNow();WS.busy=false;WS.st='on';WS.note='';
+  let writer=null;try{writer=WS.writer=port.writable.getWriter();}catch(_){}
+  WS.timer=setInterval(()=>{if(gen!==WS.gen)return;const now=wsNow();
+    if(writer&&!WS.busy){WS.busy=true;writer.write(L.query.slice()).then(()=>{WS.busy=false;},()=>{WS.busy=false;});}
+    if(document.hidden){WS.t0=now;return;}                      // 分頁在背景時瀏覽器會放慢計時器，這時不判斷「沒回應」
+    const quiet=now-Math.max(L.t,WS.t0)>1.5;
+    if(quiet&&WS.st==='on'){WS.st='quiet';if(RC.via==='usb')RC.via='';
+      wsSay(L.n?'遙控器沒有回應了：確認遙控器還開著。':'接上了，但這個埠沒有回應。遙控器在清單裡可能出現兩個：按「重新連接遙控器」選另一個；也確認遙控器有開機。','warn');}
+    else if(!quiet&&WS.st==='quiet'){WS.st='on';WS.note='';}},1000/60);
+  WS.rd=wsRead(port,L,gen);
+  return true;}
+
+async function wsPick(){                                        // 一定要由按鈕或按鍵觸發：瀏覽器規定要使用者動手才會跳出選裝置的清單
+  if(RC.via==='sse'){toast('遙控器已經由本機程式接上了','',2);return;}
+  if(!WS.can){toast('這個瀏覽器不能直接讀遙控器：請用 Chrome 或 Edge 電腦版開這一頁','warn',4.5);return;}
+  if(WS.st==='opening')return;
+  let port;const tAsk=performance.now();
+  try{port=await navigator.serial.requestPort({filters:[{usbVendorId:DJI_VID}]});}
+  catch(e){const fast=performance.now()-tAsk<300;          // 不到 0.3 秒就被拒絕＝清單根本沒跳出來（內嵌視窗、被擋掉的 iframe）
+    if((e&&e.name==='SecurityError')||fast)wsSay('這個視窗跳不出選遙控器的清單：請直接用 Chrome 或 Edge 開遊戲的網址。','warn');
+    else if(WS.st!=='on')wsSay('沒有選到遙控器。清單是空的＝電腦沒看到遙控器：確認 USB 線接好、遙控器有開機，再按一次。','');
+    return;}
+  if(WS.port||WS.st==='on'||WS.st==='quiet')await wsClose('off');
+  await wsOpen(port,'pick');}
+
+async function wsAuto(){                                        // 之前允許過的遙控器：一個一個開來問，有回搖桿值的就用它（RC-N3 會出現兩個埠，只有一個會回）
+  if(!WS.can||WS.auto||WS.st==='on'||WS.st==='opening'||WS.st==='quiet'||RC.via==='sse')return;
+  WS.auto=true;
+  try{const ps=await navigator.serial.getPorts();
+    for(const p of ps){let i={};try{i=p.getInfo()||{};}catch(_){}
+      if(i.usbVendorId!==DJI_VID)continue;
+      const note=WS.note,st=WS.st;
+      if(!(await wsOpen(p,'auto'))){WS.note=note;if(WS.st==='off')WS.st=st;continue;}
+      const L=WS.link,gen=WS.gen;for(let k=0;k<16&&gen===WS.gen&&L.n===0;k++)await new Promise(r=>setTimeout(r,50));
+      if(gen!==WS.gen||L.n>0)break;                             // 有回應就是它；或中途使用者自己按了連接
+      await wsClose(st);WS.note=note;}}
+  catch(_){}
+  WS.auto=false;}
+
+function rcForget(){                                            // 忘掉返航鍵，下一顆按下又放開的鍵重新認
+  if(RC.via==='usb'&&WS.link){WS.link.keys.forget();WS.saved=-1;wsSaveRth(-1);}
+  else if(RC.via==='sse'){try{fetch('rc-forget',{method:'POST'}).catch(()=>{});}catch(_){}}}
+
+function wsUi(){                                                // 開始畫面上那一塊「連接 DJI 遙控器」
+  const box=$('wsBox'),no=$('wsNo');if(!box||!no)return;
+  const show=WS.can&&RC.via!=='sse'&&!rcLive(),showNo=!WS.can&&WS.fine&&RC.via!=='sse';
+  const sig=show+'|'+showNo+'|'+WS.st+'|'+WS.note+'|'+(WS.link?WS.link.n>0:0);if(sig===WS.ui)return;WS.ui=sig;
+  no.style.display=showNo?'block':'none';box.style.display=show?'flex':'none';if(!show)return;
+  box.className='rc ws'+(WS.note&&WS.st!=='off'?' warn':'');
+  $('btnRc').textContent=WS.st==='opening'||(WS.st==='on'&&WS.link&&WS.link.n===0)?'連接中…':WS.st==='off'?'連接 DJI 遙控器':'重新連接遙控器';   // 開了埠、還在等第一包回覆也算連接中
+  $('wsMsg').innerHTML=WS.note||WS_INTRO;}
+
+if(WS.can){try{
+  navigator.serial.addEventListener('connect',()=>{setTimeout(wsAuto,400);});            // USB 線接回去：自動重連
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(WS.st==='on'||WS.st==='quiet')){WS.t0=wsNow();if(RC.via==='usb')RC.t=performance.now();}});
+  setTimeout(wsAuto,/^(127\.0\.0\.1|localhost)$/.test(location.hostname)?1500:0);       // 本機網址先等一下，讓橋接程式有機會先接上
+}catch(_){}}
+
 // ================= 70 主程式：一局遊戲、按鍵、鏡頭、提示、主迴圈 =================
 const S=makeGame();
 let started=false,helpOn=false,finOn=false,camMode=0,gim=0,assist=false,tNow=0,hitN=0,fenceT=-9,ceilT=-9;
@@ -988,13 +1187,14 @@ function handleEvents(){
 // ---- 按鍵（鍵盤、畫面按鈕、手把都走這裡） ----
 function onKey(code){
   if(code==='KeyN'){setSound(!sndOn);if(started)toast(sndOn?'聲音：開':'聲音：關','',1);return;}
+  if(code==='KeyU'){wsPick();return;}                       // 連接 DJI 遙控器（網頁直接讀；要由按鍵或按鈕觸發）
   if(!started){if(code==='Enter'||code==='Space'||code==='KeyT')begin(false);else if(code==='KeyP')begin(true);return;}
   if(helpOn){if(['KeyH','Escape','Enter','Space'].includes(code))showHelp(false);return;}
   if(finOn){if(code==='Enter'){command(S,'reset');return;}if(code==='Escape'){hideFin();return;}}
   switch(code){
     case 'KeyT':command(S,'tl');if(S.d.st==='spool'){toast('馬達啟動','',1);beep(392,.08);}break;
     case 'KeyG':if(S.d.st==='idle'||S.d.st==='spool')toast('起飛後才能返航','warn',1.4);command(S,'rth');break;
-    case 'KeyB':if(RC.seen){try{fetch('rc-forget',{method:'POST'}).catch(()=>{});}catch(_){}toast('重新認返航鍵：請按一下遙控器的返航鍵','',3.2);}break;
+    case 'KeyB':if(RC.seen&&RC.via){rcForget();toast('重新認返航鍵：請按一下遙控器的返航鍵','',3.2);}break;
     case 'KeyP':command(S,'demo');break;
     case 'KeyR':command(S,'reset');break;
     case 'KeyM':command(S,'mode');break;
@@ -1011,6 +1211,7 @@ $('btnDemo').addEventListener('click',()=>begin(true));
 $('btnAgain').addEventListener('click',()=>{command(S,'reset');handleEvents();});
 $('btnFree').addEventListener('click',hideFin);
 $('help').addEventListener('click',()=>showHelp(false));
+$('btnRc').addEventListener('click',e=>{e.preventDefault();wsPick();e.currentTarget.blur();});
 
 // ---- 鏡頭 ----
 cam.rotation.order='YXZ';
@@ -1080,9 +1281,9 @@ function rcKeys(dt,live){
 
 // ---- 真的遙控器：連線提示；「左桿往上推住」當成開始／起飛／再飛一次，所以只拿遙控器也能玩 ----
 function rcStep(dt){
-  if(!RC.seen)return;const live=rcLive();
-  const sig=live+'|'+RC.kb+'|'+RC.kl;
-  if(sig!==RC.tip){RC.tip=sig;const tip=$('rcTip');tip.style.display='block';tip.className=live?'rc ok':'rc';
+  wsUi();if(!RC.seen)return;const live=rcLive();
+  const sig=live+'|'+RC.kb+'|'+RC.kl+'|'+RC.via;
+  if(sig!==RC.tip){RC.tip=sig;const tip=$('rcTip');tip.style.display=live||RC.via==='sse'?'block':'none';tip.className=live?'rc ok':'rc';   // 網頁直連沒連上時的說明在 #wsBox
     const key=!RC.kb?'這支遙控器讀不到按鍵，返航請按鍵盤 G。':RC.kl<0?'返航鍵還沒認過：<b>先按一下遙控器的返航鍵</b>，讓遊戲記住是哪一顆（第一下別按別的鍵）。'
       :'返航鍵：按住 1 秒＝自動返航，短按＝急停，返航中短按＝取消。';
     tip.innerHTML=live?'<b>遙控器已連線。</b>左桿往上推就開始。左桿：升降、轉向；右桿：前後、左右；撥輪：鏡頭。<br>'+key+'<br>推桿的訊號也會傳給真機：<b>玩之前先確認真的無人機是關機的。</b>'
@@ -1121,7 +1322,7 @@ function tick(dt){
 function frame(now){requestAnimationFrame(frame);const dt=clamp((now-last)/1000,0.001,0.1);last=now;tick(dt);}
 
 // ---- 測試用的掛勾（玩的時候用不到） ----
-window.__neo={S,U,RC,command,onKey,tick,handleEvents,GATES,get state(){const d=S.d,R=S.R;return {st:d.st,x:+d.x.toFixed(2),y:+d.y.toFixed(2),z:+d.z.toFixed(2),psi:+d.psi.toFixed(3),
+window.__neo={S,U,RC,WS,wsPick,wsAuto,wsClose,command,onKey,tick,handleEvents,GATES,get state(){const d=S.d,R=S.R;return {st:d.st,x:+d.x.toFixed(2),y:+d.y.toFixed(2),z:+d.z.toFixed(2),psi:+d.psi.toFixed(3),
     v:+Math.hypot(d.vx,d.vz).toFixed(2),vy:+d.vy.toFixed(2),mode:d.mode,batt:+d.batt.toFixed(3),gate:R.i,t:+R.t.toFixed(2),done:R.done,auto:S.auto,crashes:S.crashes,hits:hitN,
     cam:camMode,gim,started,frames,tris:renderer.info.render.triangles,calls:renderer.info.render.calls,droneTris};},
   setCam(i){camMode=i;},setGim(v){gim=v;},chase:CH,

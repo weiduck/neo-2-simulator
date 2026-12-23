@@ -12,16 +12,18 @@ for(const side of['l','r']){const el=$('s'+side),t=touch[side];
   const end=e=>{if(e.pointerId===t.id){t.id=-1;t.x=t.y=0;}};el.addEventListener('pointerup',end);el.addEventListener('pointercancel',end);}
 let padOK=true;const padPrev=[];
 const expo=v=>v*(0.4+0.6*Math.abs(v)),dz=v=>Math.abs(v)<0.12?0:(v-Math.sign(v)*0.12)/0.88;
-// ---- 真的遙控器（DJI RC-N3）：本機的橋接程式（遙控器/遙控器橋接.py）用 rc 這個網址把搖桿值一直推進來 ----
-// 只有從本機網址（127.0.0.1）開這一頁才會去連；線上版、手機上都不會連，也不受影響。
-// 按鍵：kb＝讀得到按鍵資料、rth＝返航鍵正被按著、kl＝橋接認到的返航鍵（-1＝還沒認）、kn＝認鍵次數（變大＝剛認到）
-const RC={ok:false,seen:false,t:-1e9,lx:0,ly:0,rx:0,ry:0,cam:0,was:null,upT:0,armed:true,n:0,
+// ---- 真的遙控器（DJI RC-N3）：搖桿值有兩條路進來，都交給 rcFeed() ----
+//   sse＝本機的橋接程式（遙控器/遙控器橋接.py）用 rc 這個網址一直推進來；只有從本機網址（127.0.0.1）開這一頁才會去連。
+//   usb＝網頁自己用 Web Serial 讀（65_遙控器直連.js）；線上版走這條，Chrome、Edge 電腦版才有。
+// 一包的內容：lx ly rx ry cam＝−1～1、ok＝遙控器有在回、kb＝讀得到按鍵資料、rth＝返航鍵正被按著、kl＝認到的返航鍵（-1＝還沒認）、kn＝認鍵次數（變大＝剛認到）
+const RC={ok:false,seen:false,via:'',t:-1e9,lx:0,ly:0,rx:0,ry:0,cam:0,was:null,upT:0,armed:true,n:0,
   kb:false,rth:false,kl:-1,kn:-1,learned:false,prev:false,hT:0,fired:false,brakeT:0,lostT:0,used:false,tip:''};
+function rcFeed(m){RC.seen=true;RC.ok=!!m.ok;RC.lx=+m.lx||0;RC.ly=+m.ly||0;RC.rx=+m.rx||0;RC.ry=+m.ry||0;RC.cam=+m.cam||0;RC.t=performance.now();RC.n++;
+  RC.kb=!!m.kb;RC.rth=!!m.rth;RC.kl=typeof m.kl==='number'?m.kl:-1;const kn=m.kn|0;if(RC.kn>=0&&kn>RC.kn)RC.learned=true;RC.kn=kn;}
 try{if(/^(127\.0\.0\.1|localhost)$/.test(location.hostname)&&typeof EventSource!=='undefined'){
   const es=new EventSource('rc');
-  es.onmessage=e=>{try{const m=JSON.parse(e.data);RC.seen=true;RC.ok=!!m.ok;RC.lx=+m.lx||0;RC.ly=+m.ly||0;RC.rx=+m.rx||0;RC.ry=+m.ry||0;RC.cam=+m.cam||0;RC.t=performance.now();RC.n++;
-      RC.kb=!!m.kb;RC.rth=!!m.rth;RC.kl=typeof m.kl==='number'?m.kl:-1;const kn=m.kn|0;if(RC.kn>=0&&kn>RC.kn)RC.learned=true;RC.kn=kn;}catch(_){}};
-  es.onerror=()=>{RC.ok=false;};}}catch(_){}
+  es.onmessage=e=>{if(RC.via==='usb')return;try{const m=JSON.parse(e.data);RC.via='sse';rcFeed(m);}catch(_){}};   // 網頁已經自己接上遙控器時，以它為準
+  es.onerror=()=>{if(RC.via==='sse')RC.ok=false;};}}catch(_){}
 const rcLive=()=>RC.ok&&performance.now()-RC.t<700;
 function readInput(dt){
   const k=keys,slow=(k.ShiftLeft||k.ShiftRight)?0.4:1;

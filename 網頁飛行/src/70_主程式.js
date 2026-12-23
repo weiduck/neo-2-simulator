@@ -51,13 +51,14 @@ function handleEvents(){
 // ---- 按鍵（鍵盤、畫面按鈕、手把都走這裡） ----
 function onKey(code){
   if(code==='KeyN'){setSound(!sndOn);if(started)toast(sndOn?'聲音：開':'聲音：關','',1);return;}
+  if(code==='KeyU'){wsPick();return;}                       // 連接 DJI 遙控器（網頁直接讀；要由按鍵或按鈕觸發）
   if(!started){if(code==='Enter'||code==='Space'||code==='KeyT')begin(false);else if(code==='KeyP')begin(true);return;}
   if(helpOn){if(['KeyH','Escape','Enter','Space'].includes(code))showHelp(false);return;}
   if(finOn){if(code==='Enter'){command(S,'reset');return;}if(code==='Escape'){hideFin();return;}}
   switch(code){
     case 'KeyT':command(S,'tl');if(S.d.st==='spool'){toast('馬達啟動','',1);beep(392,.08);}break;
     case 'KeyG':if(S.d.st==='idle'||S.d.st==='spool')toast('起飛後才能返航','warn',1.4);command(S,'rth');break;
-    case 'KeyB':if(RC.seen){try{fetch('rc-forget',{method:'POST'}).catch(()=>{});}catch(_){}toast('重新認返航鍵：請按一下遙控器的返航鍵','',3.2);}break;
+    case 'KeyB':if(RC.seen&&RC.via){rcForget();toast('重新認返航鍵：請按一下遙控器的返航鍵','',3.2);}break;
     case 'KeyP':command(S,'demo');break;
     case 'KeyR':command(S,'reset');break;
     case 'KeyM':command(S,'mode');break;
@@ -74,6 +75,7 @@ $('btnDemo').addEventListener('click',()=>begin(true));
 $('btnAgain').addEventListener('click',()=>{command(S,'reset');handleEvents();});
 $('btnFree').addEventListener('click',hideFin);
 $('help').addEventListener('click',()=>showHelp(false));
+$('btnRc').addEventListener('click',e=>{e.preventDefault();wsPick();e.currentTarget.blur();});
 
 // ---- 鏡頭 ----
 cam.rotation.order='YXZ';
@@ -143,9 +145,9 @@ function rcKeys(dt,live){
 
 // ---- 真的遙控器：連線提示；「左桿往上推住」當成開始／起飛／再飛一次，所以只拿遙控器也能玩 ----
 function rcStep(dt){
-  if(!RC.seen)return;const live=rcLive();
-  const sig=live+'|'+RC.kb+'|'+RC.kl;
-  if(sig!==RC.tip){RC.tip=sig;const tip=$('rcTip');tip.style.display='block';tip.className=live?'rc ok':'rc';
+  wsUi();if(!RC.seen)return;const live=rcLive();
+  const sig=live+'|'+RC.kb+'|'+RC.kl+'|'+RC.via;
+  if(sig!==RC.tip){RC.tip=sig;const tip=$('rcTip');tip.style.display=live||RC.via==='sse'?'block':'none';tip.className=live?'rc ok':'rc';   // 網頁直連沒連上時的說明在 #wsBox
     const key=!RC.kb?'這支遙控器讀不到按鍵，返航請按鍵盤 G。':RC.kl<0?'返航鍵還沒認過：<b>先按一下遙控器的返航鍵</b>，讓遊戲記住是哪一顆（第一下別按別的鍵）。'
       :'返航鍵：按住 1 秒＝自動返航，短按＝急停，返航中短按＝取消。';
     tip.innerHTML=live?'<b>遙控器已連線。</b>左桿往上推就開始。左桿：升降、轉向；右桿：前後、左右；撥輪：鏡頭。<br>'+key+'<br>推桿的訊號也會傳給真機：<b>玩之前先確認真的無人機是關機的。</b>'
@@ -184,7 +186,7 @@ function tick(dt){
 function frame(now){requestAnimationFrame(frame);const dt=clamp((now-last)/1000,0.001,0.1);last=now;tick(dt);}
 
 // ---- 測試用的掛勾（玩的時候用不到） ----
-window.__neo={S,U,RC,command,onKey,tick,handleEvents,GATES,get state(){const d=S.d,R=S.R;return {st:d.st,x:+d.x.toFixed(2),y:+d.y.toFixed(2),z:+d.z.toFixed(2),psi:+d.psi.toFixed(3),
+window.__neo={S,U,RC,WS,wsPick,wsAuto,wsClose,command,onKey,tick,handleEvents,GATES,get state(){const d=S.d,R=S.R;return {st:d.st,x:+d.x.toFixed(2),y:+d.y.toFixed(2),z:+d.z.toFixed(2),psi:+d.psi.toFixed(3),
     v:+Math.hypot(d.vx,d.vz).toFixed(2),vy:+d.vy.toFixed(2),mode:d.mode,batt:+d.batt.toFixed(3),gate:R.i,t:+R.t.toFixed(2),done:R.done,auto:S.auto,crashes:S.crashes,hits:hitN,
     cam:camMode,gim,started,frames,tris:renderer.info.render.triangles,calls:renderer.info.render.calls,droneTris};},
   setCam(i){camMode=i;},setGim(v){gim=v;},chase:CH,
