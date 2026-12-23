@@ -1,0 +1,351 @@
+// ================= 10 物理與世界資料：不需要 three.js，node 也能跑 =================
+// 座標：x、z 是水平面，y 向上，單位公尺。航向 psi＝0 朝 +x，往左轉為正（從上面看逆時針）。
+// 機頭方向＝(cos psi, 0, -sin psi)，機身右邊＝(sin psi, 0, cos psi)。
+const DEG=Math.PI/180,G=9.81,H_FIX=1/120;
+const clamp=(v,a,b)=>v<a?a:v>b?b:v,lerp=(a,b,t)=>a+(b-a)*t,smooth=t=>{t=clamp(t,0,1);return t*t*(3-2*t);};
+const wrapPi=a=>{a=(a+Math.PI)%(2*Math.PI);if(a<0)a+=2*Math.PI;return a-Math.PI;};
+function rng32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+
+// ---- 官方規格（dji.com/tw/neo-2/specs，2026-12-23 查）----
+const SPEC={vh:{normal:8,sport:12},up:{cine:.5,normal:3,sport:5},dn:{cine:.5,normal:3,sport:3},flightMin:17,hoverMin:16.5,gimMin:-90,gimMax:70,gimRate:100,fovDiag:119.8};
+// ---- 飛行檔位：升降、水平速度照官方；平穩檔的水平速度、各檔傾角和反應快慢是估的 ----
+const MODES={
+  cine:{name:'平穩',vh:3,up:.5,dn:.5,yaw:45*DEG,tilt:14*DEG,kv:1.5,wn:8},
+  normal:{name:'普通',vh:8,up:3,dn:3,yaw:110*DEG,tilt:27*DEG,kv:2.0,wn:10},
+  sport:{name:'運動',vh:12,up:5,dn:3,yaw:160*DEG,tilt:40*DEG,kv:2.4,wn:12}};
+const MODE_ORDER=['cine','normal','sport'];
+
+// ---- 世界 ----
+const WORLD_R=190,CEIL=120,PAD_R=0.75,DR=0.09,DH=0.041;          // 飛行範圍、限高、停機坪半徑、無人機碰撞半徑與機身高
+const CRASH_V=6.5,CRASH_VY=4.5,RTH_ALT=30;
+const POND={x:84,z:-34,R:18,depth:3.6,water:-2.6};
+const HILL={x:96,z:-118,h:13,s:26};
+const FIELD={x:-78,z:-28,hx:14,hz:22};
+const PAV={x:16,z:-104,yaw:20*DEG};
+const KIOSK={x:-24,z:34,yaw:15*DEG};
+const BRIDGE={x:POND.x,z:POND.z,yaw:-60*DEG,hl:19.5,hw:1.3,y0:0.05,y1:0.35};
+const TOWER={x:HILL.x,z:HILL.z};
+const BALLOON={x:-118,y:60,z:92,r:8};
+const PILOT={x:-2.6,z:-1.2};
+const FLAT=[[POND.x,POND.z,24,14],[FIELD.x,FIELD.z,30,14],[PAV.x,PAV.z,6,10],[KIOSK.x,KIOSK.z,7,8]];
+function baseH(x,z){
+  const r=Math.hypot(x,z),a=Math.atan2(z,x);let h=0,f=smooth((r-60)/80);
+  for(const q of FLAT)f*=smooth((Math.hypot(x-q[0],z-q[1])-q[2])/q[3]);
+  h+=f*(1.1*Math.sin(x*0.043+1.3)*Math.cos(z*0.051-0.7)+0.5*Math.sin(x*0.11-z*0.09));
+  h+=smooth((r-150)/110)*(20+7*Math.sin(a*3+0.6)+4*Math.sin(a*7+2.0));
+  h+=HILL.h*Math.exp(-((x-HILL.x)**2+(z-HILL.z)**2)/(2*HILL.s*HILL.s));
+  h+=5*Math.exp(-((x+105)**2+(z-80)**2)/(2*28*28));
+  const dp=Math.hypot(x-POND.x,z-POND.z);if(dp<POND.R)h-=POND.depth*smooth((POND.R-dp)/6);
+  return h;}
+// 地形格網：畫面和物理用同一組三角形，所以落地的高度和看到的地面一致
+const TG={n:176,c:4};TG.half=TG.n*TG.c/2;TG.h=new Float32Array((TG.n+1)*(TG.n+1));
+for(let j=0;j<=TG.n;j++)for(let i=0;i<=TG.n;i++)TG.h[j*(TG.n+1)+i]=baseH(i*TG.c-TG.half,j*TG.c-TG.half);
+function terrain(x,z){
+  const fx=clamp((x+TG.half)/TG.c,0,TG.n-1e-6),fz=clamp((z+TG.half)/TG.c,0,TG.n-1e-6),i=fx|0,j=fz|0,u=fx-i,v=fz-j,n1=TG.n+1;
+  const h00=TG.h[j*n1+i],h10=TG.h[j*n1+i+1],h01=TG.h[(j+1)*n1+i],h11=TG.h[(j+1)*n1+i+1];
+  return u+v<1?h00+(h10-h00)*u+(h01-h00)*v:h11+(h01-h11)*(1-u)+(h10-h11)*(1-v);}
+const HOME_Y=terrain(0,0);
+
+// ---- 光圈：照順序穿過。x、z、離地高、航向（度）、半徑、進場距離、出場距離、絕對高度（有寫就用） ----
+const GDEF=[
+  [24,-3,2.2,8,1.25,6,5],[50,-14,4,24,1.25,6,5],[POND.x,POND.z,0,30,1.0,6,5,-1.25],[121,-84,6,88,1.3,6,5],[109,-131,7,135,1.4,6,5],
+  [60,-134,9,180,1.4,6,5],[PAV.x,PAV.z,1.77,200,1.1,8,7],[-29,-84.5,3,206.6,1.3,6,12],[-78,-8,1.25,270,1.05,10,5],[-46,14,6,345,1.3,6,5]];
+const GATES=GDEF.map((g,i)=>{const psi=g[3]*DEG;return {n:i+1,x:g[0],z:g[1],y:g[7]!==undefined?g[7]:terrain(g[0],g[1])+g[2],psi,nx:Math.cos(psi),ny:0,nz:-Math.sin(psi),R:g[4],tube:0.07,pre:g[5],post:g[6]};});
+
+// ---- 自動駕駛的路線：通過每個光圈的平滑曲線 ----
+function catmull(P,step){
+  const out=[],n=P.length,dd=(a,b)=>Math.max(1e-3,Math.sqrt(Math.hypot(b.x-a.x,b.y-a.y,b.z-a.z)));
+  const mix=(a,b,wa,wb)=>({x:a.x*wa+b.x*wb,y:a.y*wa+b.y*wb,z:a.z*wa+b.z*wb});
+  for(let i=0;i<n-1;i++){
+    const p0=P[Math.max(0,i-1)],p1=P[i],p2=P[i+1],p3=P[Math.min(n-1,i+2)];
+    const t0=0,t1=t0+dd(p0,p1),t2=t1+dd(p1,p2),t3=t2+dd(p2,p3);
+    const m=Math.max(2,Math.ceil(Math.hypot(p2.x-p1.x,p2.y-p1.y,p2.z-p1.z)/step));
+    for(let k=0;k<m;k++){const t=t1+(t2-t1)*k/m;
+      const A1=mix(p0,p1,(t1-t)/(t1-t0),(t-t0)/(t1-t0)),A2=mix(p1,p2,(t2-t)/(t2-t1),(t-t1)/(t2-t1)),A3=mix(p2,p3,(t3-t)/(t3-t2),(t-t2)/(t3-t2));
+      const B1=mix(A1,A2,(t2-t)/(t2-t0),(t-t0)/(t2-t0)),B2=mix(A2,A3,(t3-t)/(t3-t1),(t-t1)/(t3-t1));
+      const C=mix(B1,B2,(t2-t)/(t2-t1),(t-t1)/(t2-t1));if(k===0)C.cp=i;out.push(C);}
+  }
+  const L=P[n-1];out.push({x:L.x,y:L.y,z:L.z,cp:n-1});return out;}
+const PATH=(()=>{
+  const cp=[{x:0,y:HOME_Y+1.2,z:0}],gcp=[];
+  for(const g of GATES){cp.push({x:g.x-g.nx*g.pre,y:g.y,z:g.z-g.nz*g.pre});gcp.push(cp.length);cp.push({x:g.x,y:g.y,z:g.z});cp.push({x:g.x+g.nx*g.post,y:g.y,z:g.z+g.nz*g.post});}
+  cp.push({x:-9,y:HOME_Y+3,z:9.5});cp.push({x:0,y:HOME_Y+1.2,z:0});
+  const p=catmull(cp,0.5);let s=0;
+  for(let i=0;i<p.length;i++){if(i)s+=Math.hypot(p[i].x-p[i-1].x,p[i].y-p[i-1].y,p[i].z-p[i-1].z);p[i].s=s;}
+  for(let i=0;i<p.length;i++){const a=p[Math.max(0,i-2)],b=p[i],c=p[Math.min(p.length-1,i+2)];
+    const ux=b.x-a.x,uy=b.y-a.y,uz=b.z-a.z,vx=c.x-b.x,vy=c.y-b.y,vz=c.z-b.z,lu=Math.hypot(ux,uy,uz)||1,lv=Math.hypot(vx,vy,vz)||1;
+    const cs=clamp((ux*vx+uy*vy+uz*vz)/(lu*lv),-1,1);b.k=Math.acos(cs)/((lu+lv)/2);                      // 曲率
+    const n2=p[Math.min(p.length-1,i+1)],p2=p[Math.max(0,i-1)],dh=Math.hypot(n2.x-p2.x,n2.z-p2.z)||1e-6;b.sl=(n2.y-p2.y)/dh;   // 坡度
+    b.hd=Math.atan2(-(n2.z-p2.z),n2.x-p2.x);}
+  p.gateIdx=gcp.map(ci=>p.findIndex(q=>q.cp===ci));p.total=s;return p;})();
+function speedProfile(mode){
+  const M=MODES[mode],n=PATH.length,v=new Float32Array(n),cruise=M.vh*(mode==='sport'?0.72:0.8),aLat=mode==='sport'?4.2:mode==='cine'?1.5:3.0,aAcc=mode==='cine'?1.0:2.4;
+  for(let i=0;i<n;i++){const p=PATH[i];let s=Math.min(cruise,Math.sqrt(aLat/Math.max(p.k,1e-4)));
+    if(Math.abs(p.sl)>1e-3)s=Math.min(s,0.8*(p.sl>0?M.up:M.dn)/Math.abs(p.sl));v[i]=Math.max(0.4,s);}
+  v[0]=0.8;v[n-1]=0.4;
+  for(let i=1;i<n;i++)v[i]=Math.min(v[i],Math.sqrt(v[i-1]*v[i-1]+2*aAcc*(PATH[i].s-PATH[i-1].s)));
+  for(let i=n-2;i>=0;i--)v[i]=Math.min(v[i],Math.sqrt(v[i+1]*v[i+1]+2*aAcc*(PATH[i+1].s-PATH[i].s)));
+  return v;}
+
+// ---- 場景裡會撞到的東西 ----
+// 方塊 b：中心 x,z、高度 y0..y1、半長 hx,hz、轉角 yaw；圓柱 c；球 s；光圈 r
+const COL=[],TREES=[],LAMPS=[],BENCHES=[];
+const addBox=(x,z,y0,y1,hx,hz,yaw,tag)=>{const o={t:'b',x,z,y0,y1,hx,hz,c:Math.cos(yaw||0),s:Math.sin(yaw||0),yaw:yaw||0,tag,br:Math.hypot(hx,hz)};COL.push(o);return o;};
+const addCyl=(x,z,y0,y1,r,tag)=>{const o={t:'c',x,z,y0,y1,r,tag,br:r};COL.push(o);return o;};
+const addSph=(x,y,z,r,tag)=>{const o={t:'s',x,y,z,r,tag,br:r};COL.push(o);return o;};
+// 方塊自己的座標 (lx,lz) → 世界座標
+const boxPt=(b,lx,lz)=>({x:b.x+lx*b.c+lz*b.s,z:b.z-lx*b.s+lz*b.c});
+(function buildWorld(){
+  for(const g of GATES)COL.push({t:'r',x:g.x,y:g.y,z:g.z,nx:g.nx,ny:g.ny,nz:g.nz,R:g.R,tube:g.tube,tag:'光圈',br:g.R+g.tube});
+  // 橋：橋面、兩側欄杆、四根橋墩
+  {const B=BRIDGE,o={x:B.x,z:B.z,c:Math.cos(B.yaw),s:Math.sin(B.yaw)};
+   addBox(B.x,B.z,B.y0,B.y1,B.hl,B.hw,B.yaw,'橋');
+   for(const sd of[-1,1]){const p=boxPt(o,0,sd*(B.hw-0.05));addBox(p.x,p.z,B.y1,B.y1+1.0,B.hl,0.04,B.yaw,'欄杆');}
+   B.piers=[];for(const a of[-7.5,7.5])for(const sd of[-1,1]){const p=boxPt(o,a,sd*0.9);B.piers.push(p);addCyl(p.x,p.z,-POND.depth,B.y0,0.2,'橋墩');}}
+  // 涼亭：地板、四根柱子、屋頂兩層
+  {const y=terrain(PAV.x,PAV.z),o={x:PAV.x,z:PAV.z,c:Math.cos(PAV.yaw),s:Math.sin(PAV.yaw)};PAV.y=y;
+   addBox(PAV.x,PAV.z,y-0.3,y+0.12,2.9,2.9,PAV.yaw,'涼亭地板');PAV.posts=[];
+   for(const a of[-2.3,2.3])for(const b of[-2.3,2.3]){const p=boxPt(o,a,b);PAV.posts.push(p);addBox(p.x,p.z,y,y+3.0,0.16,0.16,PAV.yaw,'涼亭柱');}
+   addBox(PAV.x,PAV.z,y+3.0,y+3.3,3.2,3.2,PAV.yaw,'涼亭屋頂');addBox(PAV.x,PAV.z,y+3.3,y+4.3,1.9,1.9,PAV.yaw,'涼亭屋頂');}
+  // 瞭望塔（小山頂）
+  {const y=terrain(TOWER.x,TOWER.z);TOWER.y=y;addCyl(TOWER.x,TOWER.z,y-1,y+9,1.1,'瞭望塔');addCyl(TOWER.x,TOWER.z,y+9,y+9.35,2.4,'瞭望台');
+   addCyl(TOWER.x,TOWER.z,y+9.35,y+11.2,1.5,'瞭望塔');addCyl(TOWER.x,TOWER.z,y+11.2,y+12.8,2.5,'塔頂');}
+  // 足球場兩個球門（沒有網）
+  FIELD.y=terrain(FIELD.x,FIELD.z);FIELD.goals=[];
+  for(const sd of[-1,1]){const gz=FIELD.z+sd*FIELD.hz;FIELD.goals.push({x:FIELD.x,z:gz});
+    for(const px of[-3.66,3.66])addCyl(FIELD.x+px,gz,FIELD.y,FIELD.y+2.44,0.06,'球門柱');addBox(FIELD.x,gz,FIELD.y+2.38,FIELD.y+2.5,3.72,0.06,0,'球門橫梁');}
+  // 小賣店
+  {const y=terrain(KIOSK.x,KIOSK.z);KIOSK.y=y;addBox(KIOSK.x,KIOSK.z,y-0.3,y+2.9,3,2,KIOSK.yaw,'小賣店');addBox(KIOSK.x,KIOSK.z,y+2.9,y+3.1,3.6,2.6,KIOSK.yaw,'小賣店屋頂');}
+  // 飛手、長椅、路燈、熱氣球
+  PILOT.y=terrain(PILOT.x,PILOT.z);addCyl(PILOT.x,PILOT.z,PILOT.y,PILOT.y+1.72,0.26,'飛手');
+  for(const b of[[-6.2,-4.6,35*DEG],[-6.6,3.6,-25*DEG],[7.5,9.5,100*DEG]]){const y=terrain(b[0],b[1]);BENCHES.push({x:b[0],z:b[1],y,yaw:b[2]});addBox(b[0],b[1],y,y+0.45,0.75,0.24,b[2],'長椅');}
+  for(const l of[[19,8.5],[41,11],[63,5],[56,-74],[37,-94.5],[-4,-99.5],[-63.5,-55],[-14,22]]){const y=terrain(l[0],l[1]);LAMPS.push({x:l[0],z:l[1],y});addCyl(l[0],l[1],y,y+4.3,0.08,'路燈');}
+  addSph(BALLOON.x,BALLOON.y,BALLOON.z,BALLOON.r,'熱氣球');addBox(BALLOON.x,BALLOON.z,BALLOON.y-12.2,BALLOON.y-10.8,0.8,0.8,0,'熱氣球吊籃');
+  // 樹：林蔭道兩排（固定位置）＋其他照亂數撒（避開航線、設施、池塘、球場）
+  const rnd=rng32(20261223);
+  const addTree=(x,z,kind,sc)=>{const y=terrain(x,z),t={x,z,y,kind,sc,rot:rnd()*6.28,tint:rnd()};
+    if(kind===0){t.th=2.4*sc;t.cr=2.2*sc;t.cy=y+t.th+t.cr*0.72;addCyl(x,z,y-0.5,y+t.th+0.3,0.2*sc,'樹幹');addSph(x,t.cy,z,t.cr,'樹');}
+    else{t.th=1.3*sc;t.ch=7.2*sc;t.cr=2.0*sc;addCyl(x,z,y-0.5,y+t.th,0.17*sc,'樹幹');
+      for(const q of[[0.2,0.78],[0.5,0.5],[0.78,0.24]])addSph(x,y+t.th+t.ch*q[0],z,t.cr*q[1]+0.15,'樹');}
+    TREES.push(t);};
+  const AV={x:-12,z:-93,dx:-0.894,dz:0.447};
+  for(let k=0;k<5;k++)for(const sd of[-1,1]){const s=k*7.67;addTree(AV.x+AV.dx*s+sd*0.447*5.5,AV.z+AV.dz*s+sd*0.894*5.5,0,1.0);}
+  const keep=[[0,0,13],[POND.x,POND.z,22],[PAV.x,PAV.z,8],[TOWER.x,TOWER.z,6],[KIOSK.x,KIOSK.z,8],[BALLOON.x,BALLOON.z,6]];
+  const B=BRIDGE,bo={x:B.x,z:B.z,c:Math.cos(B.yaw),s:Math.sin(B.yaw)};for(const a of[-24,24]){const p=boxPt(bo,a,0);keep.push([p.x,p.z,6]);}
+  for(const l of LAMPS)keep.push([l.x,l.z,3]);
+  let tries=0;
+  while(TREES.length<190&&tries++<20000){
+    const r=30+Math.sqrt(rnd())*215,a=rnd()*6.283,x=Math.cos(a)*r,z=Math.sin(a)*r,kind=rnd()<0.45?1:0,sc=0.8+rnd()*0.55;
+    if(r<75&&rnd()<0.6)continue;
+    if(Math.abs(x-FIELD.x)<FIELD.hx+5&&Math.abs(z-FIELD.z)<FIELD.hz+6)continue;
+    let ok=true;for(const q of keep)if(Math.hypot(x-q[0],z-q[1])<q[2]){ok=false;break;}
+    if(ok)for(const t of TREES)if(Math.hypot(x-t.x,z-t.z)<5.5){ok=false;break;}
+    if(ok)for(let i=0;i<PATH.length;i+=2){const p=PATH[i];if(Math.abs(x-p.x)<8&&Math.abs(z-p.z)<8&&Math.hypot(x-p.x,z-p.z)<7.5&&p.y-terrain(p.x,p.z)<16){ok=false;break;}}
+    if(ok)addTree(x,z,kind,sc);}
+})();
+
+// ---- 碰撞：回傳穿入深度（>0 就是碰到），法線寫進 out ----
+function hitTest(c,px,py,pz,out){
+  if(c.t==='s'){const dx=px-c.x,dy=py+0.02-c.y,dz=pz-c.z,dd=Math.hypot(dx,dy,dz),pen=c.r+DR-dd;if(pen<=0)return 0;const k=1/(dd||1);out.x=dx*k;out.y=dy*k;out.z=dz*k;return pen;}
+  if(c.t==='c'){if(py+DH<c.y0||py>c.y1)return 0;const dx=px-c.x,dz=pz-c.z,dd=Math.hypot(dx,dz),ph=c.r+DR-dd;if(ph<=0)return 0;
+    const pt=c.y1-py,pb=py+DH-c.y0,m=Math.min(ph,pt,pb);
+    if(m===pt){out.x=0;out.y=1;out.z=0;return pt;}if(m===pb){out.x=0;out.y=-1;out.z=0;return pb;}
+    const k=1/(dd||1);out.x=dx*k;out.y=0;out.z=dz*k;return ph;}
+  if(c.t==='b'){if(py+DH<c.y0||py>c.y1)return 0;const dx=px-c.x,dz=pz-c.z,lx=dx*c.c-dz*c.s,lz=dx*c.s+dz*c.c;
+    const ex=c.hx+DR-Math.abs(lx),ez=c.hz+DR-Math.abs(lz);if(ex<=0||ez<=0)return 0;
+    const pt=c.y1-py,pb=py+DH-c.y0,m=Math.min(ex,ez,pt,pb);
+    if(m===pt){out.x=0;out.y=1;out.z=0;return pt;}if(m===pb){out.x=0;out.y=-1;out.z=0;return pb;}
+    if(m===ex){const sg=lx<0?-1:1;out.x=sg*c.c;out.y=0;out.z=-sg*c.s;return ex;}
+    const sg=lz<0?-1:1;out.x=sg*c.s;out.y=0;out.z=sg*c.c;return ez;}
+  if(c.t==='r'){const qx=px-c.x,qy=py+0.02-c.y,qz=pz-c.z,ax=qx*c.nx+qy*c.ny+qz*c.nz,rx=qx-ax*c.nx,ry=qy-ax*c.ny,rz=qz-ax*c.nz,rl=Math.hypot(rx,ry,rz)||1e-6,k=c.R/rl;
+    const ex=qx-rx*k,ey=qy-ry*k,ez=qz-rz*k,dd=Math.hypot(ex,ey,ez),pen=c.tube+DR-dd;if(pen<=0)return 0;const kk=1/(dd||1);out.x=ex*kk;out.y=ey*kk;out.z=ez*kk;return pen;}
+  return 0;}
+// 某一點離最近障礙物多遠（測試和安全檢查用）
+function clearance(px,py,pz){
+  let best=py-terrain(px,pz),tag='地面';const o={x:0,y:0,z:0};
+  if(Math.hypot(px-POND.x,pz-POND.z)<POND.R&&py-POND.water<best){best=py-POND.water;tag='水面';}
+  for(const c of COL){const dx=px-c.x,dz=pz-c.z;if(dx*dx+dz*dz>(c.br+12)*(c.br+12))continue;
+    let d;if(c.t==='s')d=Math.hypot(dx,py-c.y,dz)-c.r;
+    else if(c.t==='c'){const dh=Math.max(0,Math.hypot(dx,dz)-c.r),dv=Math.max(0,c.y0-py,py-c.y1);d=Math.hypot(dh,dv);}
+    else if(c.t==='b'){const lx=dx*c.c-dz*c.s,lz=dx*c.s+dz*c.c;d=Math.hypot(Math.max(0,Math.abs(lx)-c.hx),Math.max(0,Math.abs(lz)-c.hz),Math.max(0,c.y0-py,py-c.y1));}
+    else{const qy=py-c.y,ax=dx*c.nx+qy*c.ny+dz*c.nz,rx=dx-ax*c.nx,ry=qy-ax*c.ny,rz=dz-ax*c.nz,rl=Math.hypot(rx,ry,rz)||1e-6,k=c.R/rl;d=Math.hypot(dx-rx*k,qy-ry*k,dz-rz*k)-c.tube;}
+    if(d<best){best=d;tag=c.tag;}}
+  return {d:best,tag};}
+
+// ---- 無人機 ----
+function makeDrone(){return {x:0,y:HOME_Y,z:0,vx:0,vy:0,vz:0,psi:0,r:0,th:0,ph:0,thd:0,phd:0,mode:'normal',st:'idle',stT:0,rpm:0,thr:0,
+  batt:1,flightT:0,odo:0,onGround:true,gT:0,gT2:0,hits:0,ev:null,why:'',gx:0,gy:0,gz:0,tw1:0,tw2:0,tgtY:0,lowWarn:false,agl:0,hold:false,hx:0,hz:0,ah:false,hy:0,rnd:rng32(7)};}
+const N_=new Object({x:0,y:0,z:0});
+function crashDrone(d,why){d.st='crash';d.why=why;d.ev='crash';d.tw1=(d.rnd()-0.5)*14;d.tw2=(d.rnd()-0.5)*14;}
+function collideDrone(d,h){
+  d.onGround=false;
+  // 地面
+  const g=terrain(d.x,d.z);
+  if(d.y<g){const imp=-d.vy;d.y=g;d.onGround=true;
+    if(d.st==='crash'){d.st='down';d.vx=d.vy=d.vz=0;return;}
+    if(imp>CRASH_VY){crashDrone(d,'重摔');d.st='down';d.vx=d.vy=d.vz=0;return;}
+    d.vy=imp>1.2?imp*0.2:0;const f=Math.max(0,1-h*7);d.vx*=f;d.vz*=f;}
+  // 池水
+  if(d.y<POND.water+0.01&&Math.hypot(d.x-POND.x,d.z-POND.z)<POND.R){d.y=POND.water;d.vx=d.vy=d.vz=0;d.why='落水';d.st='down';d.ev='water';return;}
+  // 其他東西
+  for(let pass=0;pass<2;pass++){let any=false;
+    for(const c of COL){const dx=d.x-c.x,dz=d.z-c.z,rr=c.br+DR+0.05;if(dx*dx+dz*dz>rr*rr)continue;
+      const pen=hitTest(c,d.x,d.y,d.z,N_);if(pen<=0)continue;any=true;
+      d.x+=N_.x*pen;d.y+=N_.y*pen;d.z+=N_.z*pen;
+      const vn=d.vx*N_.x+d.vy*N_.y+d.vz*N_.z;
+      if(N_.y>0.7)d.onGround=true;
+      if(vn<0){const imp=-vn;
+        if(d.st==='crash'){if(N_.y>0.7){d.st='down';d.vx=d.vy=d.vz=0;return;}d.vx-=1.3*vn*N_.x;d.vy-=1.3*vn*N_.y;d.vz-=1.3*vn*N_.z;continue;}
+        if(imp>CRASH_V){d.vx-=1.25*vn*N_.x;d.vy-=1.25*vn*N_.y;d.vz-=1.25*vn*N_.z;crashDrone(d,'撞到'+c.tag);return;}
+        const e=N_.y>0.7?(imp>1.5?0.2:0):0.35;
+        d.vx-=(1+e)*vn*N_.x;d.vy-=(1+e)*vn*N_.y;d.vz-=(1+e)*vn*N_.z;
+        if(imp>0.6&&N_.y<0.7){d.hits++;d.ev='hit';d.why=c.tag;
+          const cp=Math.cos(d.psi),sp=Math.sin(d.psi),nf=N_.x*cp-N_.z*sp,nr=N_.x*sp+N_.z*cp;d.thd+=-nf*imp*1.6;d.phd+=-nr*imp*1.6;d.r+=(d.rnd()-0.5)*imp*0.8;}}}
+    if(!any)break;}
+}
+const ZERO={lx:0,ly:0,rx:0,ry:0,brake:false};
+function startTakeoff(d){if(d.st==='idle'&&d.batt>0.03){d.st='spool';d.stT=0;d.ev='spool';}}
+function startLand(d){if(d.st==='fly'||d.st==='takeoff'){d.st='land';d.ev='landing';}}
+function stepDrone(d,inp,h){
+  d.ev=null;const M=MODES[d.mode];d.agl=d.y-terrain(d.x,d.z);
+  if(d.st==='idle'||d.st==='down'){d.rpm+=(0-d.rpm)*Math.min(1,h*3);d.thr=0;d.vx=d.vy=d.vz=d.r=0;
+    if(d.st==='idle'){d.th+=(0-d.th)*Math.min(1,h*8);d.ph+=(0-d.ph)*Math.min(1,h*8);d.thd=d.phd=0;}return;}
+  if(d.st==='spool'){d.stT+=h;d.rpm+=(0.32-d.rpm)*Math.min(1,h*5);d.thr=0.3;if(d.stT>0.9){d.st='takeoff';d.tgtY=d.y+1.2;d.ev='takeoff';}return;}
+  if(d.st==='crash'){d.vy-=G*h;const f=Math.max(0,1-h*0.4);d.vx*=f;d.vz*=f;d.x+=d.vx*h;d.y+=d.vy*h;d.z+=d.vz*h;d.th+=d.tw1*h;d.ph+=d.tw2*h;d.psi=wrapPi(d.psi+d.r*h);
+    d.rpm+=(0-d.rpm)*Math.min(1,h*2.5);d.thr=0;collideDrone(d,h);return;}
+  let lx=inp.lx,ly=inp.ly,rx=inp.rx,ry=inp.ry;
+  if(d.st==='takeoff'){if(ly>0.3){d.st='fly';d.ev='airborne';}else{const e=d.tgtY-d.y;ly=clamp(e*1.6,0.12,1.0)/M.up;if(ly>1)ly=1;lx=rx=ry=0;if(e<0.04){d.st='fly';d.ev='airborne';ly=0;}}}
+  else if(d.st==='land'){if(ly>0.3){d.st='fly';d.ev='land-off';}else ly=-(d.agl>2?Math.min(M.dn,2):0.6)/M.dn;}
+  // 水平：搖桿給的是速度；機身靠傾斜來加速、煞車
+  const cp=Math.cos(d.psi),sp=Math.sin(d.psi),vf=d.vx*cp-d.vz*sp,vr=d.vx*sp+d.vz*cp;
+  let vfc=ry*M.vh,vrc=rx*M.vh;const mg=Math.hypot(rx,ry);if(mg>1){vfc/=mg;vrc/=mg;}
+  if(inp.brake){vfc=0;vrc=0;}
+  const sh=Math.hypot(vf,vr),kd=0.12+0.02*sh;
+  // 放開搖桿：先煞車，慢下來後記住位置並定點（像真機的視覺定位懸停）
+  if(mg>0.02)d.hold=false;else if(!d.hold&&sh<0.45){d.hold=true;d.hx=d.x;d.hz=d.z;}
+  if(d.hold){const ex=d.hx-d.x,ez=d.hz-d.z;if(Math.hypot(ex,ez)>1.5)d.hold=false;else{vfc=clamp((ex*cp-ez*sp)*1.8,-1.2,1.2);vrc=clamp((ex*sp+ez*cp)*1.8,-1.2,1.2);}}
+  let af=M.kv*(vfc-vf)+kd*vf,ar=M.kv*(vrc-vr)+kd*vr;const amax=G*Math.tan(M.tilt),am=Math.hypot(af,ar);if(am>amax){af*=amax/am;ar*=amax/am;}
+  const tht=Math.atan(af/G),pht=Math.atan(ar/G),wn=M.wn,z2=2*0.85*wn;
+  d.thd+=(wn*wn*(tht-d.th)-z2*d.thd)*h;d.th+=d.thd*h;d.phd+=(wn*wn*(pht-d.ph)-z2*d.phd)*h;d.ph+=d.phd*h;
+  d.th=clamp(d.th,-1.1,1.1);d.ph=clamp(d.ph,-1.1,1.1);
+  // 陣風（小小的，讓定點也有一點晃）
+  const gs=Math.sqrt(2*h/1.5),n=()=>(d.rnd()+d.rnd()+d.rnd()-1.5)*2;
+  d.gx+=-d.gx/1.5*h+0.12*gs*n();d.gz+=-d.gz/1.5*h+0.12*gs*n();d.gy+=-d.gy/1.5*h+0.06*gs*n();
+  const aF=G*Math.tan(d.th)-kd*vf,aR=G*Math.tan(d.ph)-kd*vr;
+  const ax=aF*cp+aR*sp+d.gx,az=-aF*sp+aR*cp+d.gz;
+  // 垂直：搖桿給的是升降速度；接近地面自動放慢（降落保護）；有限高
+  let vyc=ly>0?ly*M.up:ly*M.dn;
+  if(Math.abs(ly)>0.02||d.st!=='fly')d.ah=false;else if(!d.ah&&Math.abs(d.vy)<0.25){d.ah=true;d.hy=d.y;}
+  if(d.ah)vyc=clamp((d.hy-d.y)*2.2,-0.6,0.6);
+  if(d.agl<1.2)vyc=Math.max(vyc,-(0.35+d.agl*2.4));
+  const alt=d.y-HOME_Y;if(alt>CEIL-3)vyc=Math.min(vyc,(CEIL-alt)*1.0);
+  const ay=clamp((vyc-d.vy)*4,-6,7)+d.gy;
+  // 轉向
+  d.r+=(-lx*M.yaw-d.r)*Math.min(1,h*9);d.psi=wrapPi(d.psi+d.r*h);
+  d.vx+=ax*h;d.vy+=ay*h;d.vz+=az*h;d.x+=d.vx*h;d.y+=d.vy*h;d.z+=d.vz*h;
+  d.odo+=Math.hypot(d.vx,d.vz)*h;d.flightT+=h;
+  d.thr=Math.sqrt(clamp((G+ay)/G,0.15,2.4)/Math.max(0.5,Math.cos(d.th)*Math.cos(d.ph)));
+  d.rpm+=(0.55*d.thr-d.rpm)*Math.min(1,h*14);
+  // 飛行範圍
+  const rr=Math.hypot(d.x,d.z);if(rr>WORLD_R){const k=WORLD_R/rr,ux=d.x/rr,uz=d.z/rr,vo=d.vx*ux+d.vz*uz;d.x*=k;d.z*=k;if(vo>0){d.vx-=vo*ux;d.vz-=vo*uz;}d.ev='fence';}
+  if(alt>CEIL-0.5&&ly>0.2)d.ev='ceiling';
+  collideDrone(d,h);if(d.st==='crash'||d.st==='down')return;
+  // 落地
+  if(d.onGround){
+    if(d.st==='land'){d.st='idle';d.ev='landed';return;}
+    if(d.st==='fly'){if(inp.ly<-0.7){d.gT+=h;if(d.gT>0.4){d.st='idle';d.ev='landed';d.gT=0;return;}}else d.gT=0;
+      if(Math.max(Math.abs(inp.lx),Math.abs(inp.ly),Math.abs(inp.rx),Math.abs(inp.ry))<0.1){d.gT2+=h;if(d.gT2>1.5){d.st='idle';d.ev='landed';d.gT2=0;return;}}else d.gT2=0;}
+  }else{d.gT=0;d.gT2=0;}
+  // 電量：懸停照官方「帶保護罩約 16.5 分鐘」；飛越快掉越快（倍率是估的）
+  d.batt-=h/(SPEC.hoverMin*60)*(1+0.5*(sh/12)*(sh/12));
+  if(!d.lowWarn&&d.batt<0.15){d.lowWarn=true;d.ev='lowbatt';}
+  if(d.batt<=0.03&&d.st==='fly'){d.st='land';d.ev='forceland';}
+  if(d.batt<=0){d.batt=0;crashDrone(d,'沒電');}
+}
+
+// ---- 計時賽：起飛開始算，照順序穿過所有光圈，回停機坪降落才停錶 ----
+function makeRace(){return {i:0,t:0,run:false,done:false,splits:[],ev:null,armed:true};}
+function stepRace(R,d,px,py,pz,h){
+  R.ev=null;if(R.done)return;
+  if(!R.run&&R.armed&&d.st==='takeoff'){R.run=true;R.t=0;}
+  if(R.run)R.t+=h;
+  if(R.i<GATES.length){const g=GATES[R.i];
+    const s0=(px-g.x)*g.nx+(py+.02-g.y)*g.ny+(pz-g.z)*g.nz,s1=(d.x-g.x)*g.nx+(d.y+.02-g.y)*g.ny+(d.z-g.z)*g.nz;
+    if((s0<0&&s1>=0)||(s0>0&&s1<=0)){const t=s0/(s0-s1),cx=lerp(px,d.x,t)-g.x,cy=lerp(py,d.y,t)+.02-g.y,cz=lerp(pz,d.z,t)-g.z;
+      if(Math.hypot(cx,cy,cz)<g.R-0.02){if(s0<0){R.splits.push(R.t);R.i++;R.ev=R.i===GATES.length?'gate-last':'gate';if(!R.run){R.run=true;}}else R.ev='wrongway';}}
+  }else if(d.st==='idle'){if(Math.hypot(d.x,d.z)<PAD_R+0.08){R.done=true;R.run=false;R.ev='finish';}else if(d.ev==='landed')R.ev='offpad';}
+}
+
+// ---- 自動駕駛：沿著路線飛（示範用），和玩家用同一組搖桿輸入 ----
+function makePilot(mode){return {i:0,v:speedProfile(mode),mode,xte:0};}
+function stepPilot(P,d){
+  const M=MODES[d.mode],n=PATH.length;let bi=P.i,bd=1e9;
+  for(let i=P.i;i<Math.min(n,P.i+90);i++){const p=PATH[i],q=Math.hypot(p.x-d.x,p.y-d.y,p.z-d.z);if(q<bd){bd=q;bi=i;}}
+  P.i=bi;P.xte=bd;const sp=Math.hypot(d.vx,d.vz),here=PATH[bi],L=1.0+0.42*sp;
+  let j=bi;while(j<n-1&&PATH[j].s<here.s+L)j++;const T=PATH[j];
+  let k=bi;while(k<n-1&&PATH[k].s<here.s+0.25*sp+0.3)k++;const Ty=PATH[k];
+  const dx=T.x-d.x,dz=T.z-d.z,dh=Math.hypot(dx,dz)||1e-6;let vt=P.v[bi];
+  const end=PATH[n-1],de=Math.hypot(end.x-d.x,end.z-d.z);
+  if(bi>=n-4){vt=Math.min(vt,de*1.2);}
+  const vxd=dx/dh*vt,vzd=dz/dh*vt,cp=Math.cos(d.psi),sn=Math.sin(d.psi);
+  let vyd=(Ty.y-d.y)*2.6+here.sl*sp;
+  const out={lx:0,ly:0,rx:0,ry:0,brake:false,land:false};
+  out.ry=clamp((vxd*cp-vzd*sn)/M.vh,-1,1);out.rx=clamp((vxd*sn+vzd*cp)/M.vh,-1,1);
+  out.ly=clamp(vyd>0?vyd/M.up:vyd/M.dn,-1,1);
+  const hd=bi>=n-6?d.psi:T.hd;out.lx=-clamp(2.6*wrapPi(hd-d.psi)/M.yaw,-1,1);
+  if(bi>=n-4&&de<0.2&&sp<0.5&&Math.abs(d.y-end.y)<0.4)out.land=true;
+  return out;}
+// ---- 自動返航：先升到 30 公尺（估的），直線飛回停機坪上方，再降落；離停機坪不到 5 m 就直接降落（官方說明書 4.3 節） ----
+// 觸發方式照官方分三種：自己按（鍵盤 G、遙控器長按返航鍵）、低電量（這裡的 rthNeed）、遙控器斷訊超過 6 秒（在主程式）。
+function makeRth(){return {ph:0};}
+function stepRth(Q,d){
+  const M=MODES[d.mode],hx=-d.x,hz=-d.z,dist=Math.hypot(hx,hz)||1e-6,alt=d.y-HOME_Y,cp=Math.cos(d.psi),sn=Math.sin(d.psi);
+  let vx=0,vz=0,vy=0,hd=d.psi;const out={lx:0,ly:0,rx:0,ry:0,brake:false,land:false};
+  if(Q.ph===0){if(dist<5)Q.ph=2;else{vy=clamp((RTH_ALT-alt)*1.2,-M.dn,M.up);hd=Math.atan2(-hz,hx);if(alt>RTH_ALT-0.6||alt>RTH_ALT)Q.ph=1;}}
+  if(Q.ph===1){const v=Math.min(M.vh*0.8,dist*0.7+0.2);vx=hx/dist*v;vz=hz/dist*v;vy=clamp((Math.max(RTH_ALT,0)-alt)*1.0,-1,1);if(dist>3)hd=Math.atan2(-hz,hx);if(dist<0.4&&Math.hypot(d.vx,d.vz)<0.6)Q.ph=2;}
+  if(Q.ph===2){vx=clamp(hx*1.4,-2.5,2.5);vz=clamp(hz*1.4,-2.5,2.5);vy=dist<1.2?-(alt>4?M.dn:1.0):0;if(alt<1.3&&dist<0.25)out.land=true;}
+  out.ry=clamp((vx*cp-vz*sn)/M.vh,-1,1);out.rx=clamp((vx*sn+vz*cp)/M.vh,-1,1);out.ly=clamp(vy>0?vy/M.up:vy/M.dn,-1,1);
+  out.lx=-clamp(2.2*wrapPi(hd-d.psi)/M.yaw,-1,1);return out;}
+
+// ---- 一局遊戲：把搖桿、自動駕駛、計時、摔機重來串起來 ----
+// 低電量返航：官方只說「電量僅足夠完成返航時」會自動返航，沒給算法；這裡用 爬升＋平飛＋下降＋12 秒餘裕 的時間 ×1.6 倍耗電，再加強制降落的 3%（估的）
+function rthNeed(d){const M=MODES[d.mode==='cine'?'normal':d.mode],dist=Math.hypot(d.x,d.z),alt=Math.max(0,d.y-HOME_Y),top=dist<5?alt:Math.max(alt,RTH_ALT);
+  return 0.03+((top-alt)/M.up+dist/(M.vh*0.8)+top/M.dn+12)/(SPEC.hoverMin*60)*1.6;}
+function makeGame(){return {d:makeDrone(),R:makeRace(),auto:null,pilot:null,rth:null,events:[],t:0,downT:0,crashes:0,lowRth:false,noLowRth:false,rthHold:false};}
+function resetGame(S,keepMode){const m=S.d.mode;S.d=makeDrone();if(keepMode)S.d.mode=m;S.R=makeRace();S.auto=null;S.pilot=null;S.rth=null;S.downT=0;S.crashes=0;S.lowRth=false;S.rthHold=false;S.events.push('reset');}
+function respawn(S){
+  const d=S.d,R=S.R,m=d.mode,b=d.batt,ft=d.flightT,od=d.odo;S.d=makeDrone();const n=S.d;n.mode=m;n.batt=Math.max(b,0.2);n.flightT=ft;n.odo=od;
+  if(R.i>0&&!R.done){const g=GATES[R.i-1];n.x=g.x+g.nx*1.2;n.y=g.y-0.02;n.z=g.z+g.nz*1.2;n.psi=g.psi;n.st='fly';n.rpm=0.55;n.onGround=false;
+    if(S.pilot)S.pilot.i=PATH.gateIdx[R.i-1];}
+  else if(S.auto==='demo'){S.pilot=makePilot(n.mode);}
+  if(S.auto==='rth')S.auto=null;S.lowRth=false;
+  S.downT=0;S.events.push('respawn');}
+function command(S,c){
+  const d=S.d;
+  if(c==='tl'){if(d.st==='idle')startTakeoff(d);else if(d.st==='fly'){startLand(d);S.events.push('landing');}else if(d.st==='land'||d.st==='takeoff'){d.st='fly';S.events.push('land-off');}if(S.auto==='rth')S.auto=null;}
+  else if(c==='rth'){if(S.auto==='rth'){S.auto=null;S.events.push('rth-off');}else if(d.st==='fly'||d.st==='land'||d.st==='takeoff'){d.st='fly';if(d.mode==='cine')d.mode='normal';S.auto='rth';S.rth=makeRth();S.rthHold=true;S.events.push('rth-on');}}
+  else if(c==='demo'){if(S.auto==='demo'){S.auto=null;S.events.push('demo-off');}else{resetGame(S,true);if(S.d.mode==='cine')S.d.mode='normal';S.auto='demo';S.pilot=makePilot(S.d.mode);S.events.push('demo-on');}}
+  else if(c==='reset'){resetGame(S,true);}
+  else if(c==='mode'){const i=MODE_ORDER.indexOf(d.mode);command(S,'mode:'+MODE_ORDER[(i+1)%3]);}
+  else if(c.startsWith('mode:')){const m=c.slice(5);if(MODES[m]&&m!==d.mode&&S.auto!=='demo'){d.mode=m;S.events.push('mode');}}
+}
+function stepGame(S,u,h){
+  const d=S.d;S.t+=h;let inp=u;
+  const active=Math.max(Math.abs(u.lx),Math.abs(u.ly),Math.abs(u.rx),Math.abs(u.ry))>0.3||u.brake;
+  if(!active)S.rthHold=false;                       // 返航開始時搖桿還推著：要先放開一次，之後再動才算取消（不然一開始就被自己取消）
+  if(S.auto&&active&&!(S.auto==='rth'&&S.rthHold)){S.events.push(S.auto==='demo'?'demo-off':'rth-off');S.auto=null;}
+  if(!S.lowRth&&!S.noLowRth&&d.st==='fly'&&S.auto!=='rth'&&d.batt<rthNeed(d)){S.lowRth=true;command(S,'rth');if(S.auto==='rth')S.events.push('rth-low');}   // 每趟只自動觸發一次；取消後繼續飛，到 3% 強制降落
+  if(S.auto==='demo'){
+    if(S.R.done){S.auto=null;S.events.push('demo-done');}
+    else if(d.st==='idle'&&S.R.i<GATES.length){if(S.R.i>0||d.flightT>0){/* 中途落地：重新起飛接著飛 */}startTakeoff(d);inp=ZERO;}
+    else if(d.st==='fly'){const o=stepPilot(S.pilot,d);inp=o;if(o.land)startLand(d);}
+    else inp=ZERO;}
+  else if(S.auto==='rth'){
+    if(d.st==='fly'){const o=stepRth(S.rth,d);inp=o;if(o.land){startLand(d);S.auto=null;S.events.push('rth-land');}}
+    else if(d.st!=='land'){S.auto=null;}else inp=ZERO;}
+  const px=d.x,py=d.y,pz=d.z;S.inp=inp;
+  stepDrone(d,inp,h);
+  if(d.ev){S.events.push(d.ev);if(d.ev==='crash'||d.ev==='water')S.crashes++;}
+  stepRace(S.R,d,px,py,pz,h);if(S.R.ev)S.events.push(S.R.ev);
+  if(d.st==='down'){S.downT+=h;if(S.downT>2.2)respawn(S);}else S.downT=0;
+}

@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Neo 2 公園試飛</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#a9cbe6;font-family:-apple-system,BlinkMacSystemFont,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;color:#fff;-webkit-user-select:none;user-select:none;touch-action:none;-webkit-tap-highlight-color:transparent}
+body{height:100vh;min-height:420px;position:relative}
+#c{position:absolute;inset:0;width:100%;height:100%;display:block;outline:none}
+#hud{position:absolute;inset:0;pointer-events:none;text-shadow:0 1px 3px rgba(6,20,40,.7);opacity:0;transition:opacity .4s}
+body.play #hud{opacity:1}
+.pn{background:rgba(10,24,40,.56);border-radius:12px}
+button{font-family:inherit;color:#fff;border:0;cursor:pointer;touch-action:manipulation}
+kbd{font:700 9px/1 ui-monospace,Menlo,monospace;background:rgba(255,255,255,.22);border-radius:4px;padding:2px 4px;margin-left:4px}
+#tele{position:absolute;left:10px;top:10px;padding:8px 11px 8px;width:188px;font-size:12px;line-height:1.5;font-variant-numeric:tabular-nums}
+#tele .r1{display:flex;align-items:center;gap:7px;font-weight:700}
+#tele .r1 #clock{margin-left:auto;font-weight:600;opacity:.9}
+.badge{border-radius:6px;padding:1px 7px;font-size:12px;font-weight:800;text-shadow:none}
+.badge.cine{background:#3fb6d8}.badge.normal{background:#4bbf6b}.badge.sport{background:#f06a1d}
+#tele .r2{display:flex;align-items:center;gap:6px;margin:5px 0 3px}
+#battbar{flex:1;height:8px;border-radius:4px;background:rgba(255,255,255,.22);overflow:hidden}
+#battbar i{display:block;height:100%;width:100%;background:#56e080;border-radius:4px}
+#tele .r2 b{font-size:12px}#tele .r2 span{font-size:10.5px;opacity:.8}
+.nums{display:grid;grid-template-columns:1fr 1fr;gap:2px 8px;margin-top:2px}
+.nums div{display:flex;align-items:baseline;gap:3px}
+.nums em{font-style:normal;font-size:10.5px;opacity:.75;width:26px}
+.nums b{font-size:21px;line-height:1.1;font-weight:800;letter-spacing:-.5px;margin-left:auto}
+.nums u{text-decoration:none;font-size:10px;opacity:.8;width:20px}
+#tele .r3{font-size:11px;opacity:.9;margin-top:3px}
+#race{position:absolute;left:50%;top:10px;transform:translateX(-50%);padding:6px 14px;font-size:13px;font-weight:700;white-space:nowrap;border-radius:999px;font-variant-numeric:tabular-nums}
+#race b{font-size:15px}#race #best{font-weight:500;opacity:.8;margin-left:8px;font-size:11.5px}
+#mini{position:absolute;right:10px;top:10px;width:150px;height:150px}
+#bar{position:absolute;right:10px;top:166px;display:grid;grid-template-columns:1fr 1fr;gap:4px;width:150px;pointer-events:auto}
+#bar button{height:26px;border-radius:7px;background:rgba(10,24,40,.6);font-size:11px;font-weight:600;line-height:1;display:flex;align-items:center;justify-content:space-between;padding:0 6px;white-space:nowrap}
+#bar button:hover{background:rgba(10,24,40,.85)}
+#bar button.on,#bar button.dn{background:#e8651b}
+#btnTL{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);height:44px;min-width:124px;padding:0 16px;border-radius:12px;background:rgba(10,24,40,.66);font-size:16px;font-weight:800;pointer-events:auto;white-space:nowrap}
+#btnTL.go{background:#e8651b}
+#hint{position:absolute;left:50%;bottom:68px;transform:translateX(-50%);padding:7px 14px;font-size:13.5px;font-weight:700;white-space:nowrap;max-width:calc(100% - 280px);overflow:hidden;text-overflow:ellipsis}
+#hint.warn{background:rgba(190,60,20,.82)}#hint.ok{background:rgba(20,110,70,.74)}
+#toast{position:absolute;left:50%;top:21%;transform:translateX(-50%);font-size:23px;font-weight:800;white-space:nowrap;opacity:0;transition:opacity .3s;letter-spacing:.5px;text-align:center}
+#toast.warn{color:#ffd34d}#toast.bad{color:#ff7a66}#toast.ok{color:#9cf5a8}
+.stick{position:absolute;bottom:16px;width:112px;height:112px;border-radius:50%;background:rgba(10,24,40,.30);border:1.5px solid rgba(255,255,255,.55);pointer-events:auto;touch-action:none;cursor:grab}
+#sl{left:16px}#sr{right:16px}
+.stick i{position:absolute;left:50%;top:50%;width:40px;height:40px;margin:-20px;border-radius:50%;background:rgba(255,255,255,.86);box-shadow:0 2px 6px rgba(0,0,0,.35)}
+.stick span{position:absolute;left:-20px;right:-20px;top:-19px;text-align:center;font-size:10.5px;font-weight:600;opacity:.9;white-space:nowrap}
+#ptr{position:absolute;display:none;transform:translate(-50%,-50%);text-align:center;font-size:12px;font-weight:800;color:#ffb637;white-space:nowrap}
+#ptr i{display:block;width:0;height:0;margin:0 auto 2px;border-left:16px solid #ffa41c;border-top:9px solid transparent;border-bottom:9px solid transparent;filter:drop-shadow(0 1px 2px rgba(0,0,0,.6))}
+#ptr:not(.off) i{border-left-width:10px;border-top-width:6px;border-bottom-width:6px}
+#fpv{position:absolute;inset:0;display:none}
+#fpv i{position:absolute;width:26px;height:26px;border:2px solid rgba(255,255,255,.75)}
+#fpv i:nth-child(1){left:22%;top:20%;border-right:0;border-bottom:0}#fpv i:nth-child(2){right:22%;top:20%;border-left:0;border-bottom:0}
+#fpv i:nth-child(3){left:22%;bottom:22%;border-right:0;border-top:0}#fpv i:nth-child(4){right:22%;bottom:22%;border-left:0;border-top:0}
+#fpv u{position:absolute;left:50%;top:50%;width:18px;height:18px;margin:-9px;border:2px solid rgba(255,255,255,.8);border-radius:50%}
+.k{font:700 12px/1 ui-monospace,Menlo,monospace;background:#fff;color:#12233d;border-radius:5px;padding:2px 6px;margin:0 2px;text-shadow:none;display:inline-block}
+.ov{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(8,20,40,.42);z-index:5;pointer-events:auto}
+.card{background:rgba(14,28,50,.93);border-radius:16px;padding:18px 22px;max-width:min(94%,600px);max-height:96%;overflow:auto;box-shadow:0 10px 40px rgba(0,0,0,.35)}
+.card h1{margin:0 0 4px;font-size:24px;letter-spacing:.5px}
+.card h1 small{font-size:12px;font-weight:500;opacity:.75;margin-left:8px;letter-spacing:0}
+.card p{margin:6px 0;font-size:13px;line-height:1.65;opacity:.94}
+.card ul{margin:6px 0 8px;padding:0;list-style:none;font-size:13px;line-height:1.95}
+.card .ft{font-size:11px;line-height:1.6;opacity:.66;margin-top:10px}
+.card p.rc{background:rgba(190,60,20,.42);border-radius:9px;padding:7px 11px;opacity:1}.card p.rc.ok{background:rgba(20,110,70,.5)}#rcb{display:block;color:#9cf5a8;margin-top:2px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.btn{border-radius:10px;background:#e8651b;font-size:15px;font-weight:700;padding:11px 20px}
+.btn.sub{background:rgba(255,255,255,.16)}
+.sticks{display:flex;gap:10px;margin:8px 0}
+.sticks div{flex:1;background:rgba(255,255,255,.08);border-radius:10px;padding:8px 10px;font-size:12.5px;line-height:1.8}
+.sticks b{display:block;font-size:13px;margin-bottom:1px}
+#fin .card{text-align:center;min-width:260px}
+#finT{font-size:46px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.15}
+#fin .row{justify-content:center}
+#load{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;background:#19324f;z-index:9;font-size:15px;text-align:center;padding:20px;line-height:1.7}
+@media (min-width:900px){#start{justify-content:flex-start;padding-left:4%;background:linear-gradient(90deg,rgba(8,20,40,.5),rgba(8,20,40,0) 70%)}#start .card{max-width:500px}}
+@media (max-width:620px){
+  #tele{width:150px;padding:6px 8px;font-size:11px}.nums b{font-size:17px}.nums em{width:24px;font-size:10px}
+  #mini{width:104px;height:104px}#bar{top:120px;width:104px;gap:3px}#bar button{font-size:10px;padding:0 4px;height:25px}#bar kbd{display:none}
+  #race{left:10px;top:auto;bottom:140px;transform:none;font-size:12px;padding:5px 10px}
+  #hint{bottom:172px;max-width:calc(100% - 20px);font-size:12px}
+  #btnTL{min-width:96px;font-size:15px;padding:0 10px}#btnTL kbd{display:none}
+  .stick{width:104px;height:104px;bottom:14px}#sl{left:10px}#sr{right:10px}
+  .card{padding:14px 15px}.card h1{font-size:20px}.card ul{font-size:12px}.sticks div{font-size:11.5px;padding:6px 8px}
+}
+@media (max-height:470px){#bar{grid-template-columns:1fr 1fr 1fr;width:226px}#mini{display:none}#bar{top:10px}}
+</style>
+</head>
+<body>
+<canvas id="c" tabindex="0"></canvas>
+<div id="hud">
+  <div id="fpv"><i></i><i></i><i></i><i></i><u></u></div>
+  <div id="tele" class="pn">
+    <div class="r1"><span id="mode" class="badge normal">普通</span><span id="st">待命</span><span id="clock">00:00</span></div>
+    <div class="r2"><div id="battbar"><i></i></div><b id="batt">100%</b><span id="remain">約 16 分</span></div>
+    <div class="nums">
+      <div><em>高度</em><b id="alt">0.0</b><u>m</u></div><div><em>距離</em><b id="dist">0.0</b><u>m</u></div>
+      <div><em>水平</em><b id="hs">0.0</b><u>m/s</u></div><div><em>垂直</em><b id="vs">0.0</b><u>m/s</u></div>
+    </div>
+    <div class="r3">鏡頭 <b id="gim">0°</b>　視角 <b id="camn">追尾</b><b id="rcb" style="display:none">● 遙控器已連線</b></div>
+  </div>
+  <div id="race" class="pn">光圈 <b id="gi">0</b>/10　<b id="rt">00:00.0</b><span id="best"></span></div>
+  <canvas id="mini" width="300" height="300"></canvas>
+  <div id="bar">
+    <button id="bRth" data-k="KeyG">返航<kbd>G</kbd></button><button data-k="KeyM">檔位<kbd>M</kbd></button>
+    <button data-k="KeyC">視角<kbd>C</kbd></button><button data-h="brake">煞車<kbd>空白</kbd></button>
+    <button data-h="gimUp">鏡頭▲<kbd>E</kbd></button><button data-h="gimDn">鏡頭▼<kbd>Q</kbd></button>
+    <button id="bDemo" data-k="KeyP">示範<kbd>P</kbd></button><button data-k="KeyR">重來<kbd>R</kbd></button>
+    <button id="bSnd" data-k="KeyN">聲音<kbd>N</kbd></button><button data-k="KeyH">說明<kbd>H</kbd></button>
+  </div>
+  <div id="ptr"><i></i><span></span></div>
+  <div id="toast"></div>
+  <div id="hint" class="pn"></div>
+  <button id="btnTL" class="go" data-k="KeyT">起飛<kbd>T</kbd></button>
+  <div id="sl" class="stick"><span>升降・轉向　W A S D</span><i id="kl"></i></div>
+  <div id="sr" class="stick"><span>前後・左右　方向鍵</span><i id="kr"></i></div>
+</div>
+<div id="start" class="ov" style="display:none">
+  <div class="card">
+    <h1>Neo 2 公園試飛<small>網頁飛行遊戲</small></h1>
+    <p>起飛後照順序穿過 10 個光圈，再回停機坪降落，看花多少時間。也可以不管光圈，在公園裡自由飛。</p>
+    <div class="sticks">
+      <div><b>左搖桿</b><span class="k">W</span><span class="k">S</span> 上升、下降<br><span class="k">A</span><span class="k">D</span> 機頭左轉、右轉</div>
+      <div><b>右搖桿</b><span class="k">↑</span><span class="k">↓</span> 前進、後退<br><span class="k">←</span><span class="k">→</span> 往左、往右平移</div>
+    </div>
+    <ul>
+      <li><span class="k">T</span> 起飛／降落　<span class="k">空白</span> 煞車　<span class="k">G</span> 自動返航　<span class="k">R</span> 重來</li>
+      <li><span class="k">1</span><span class="k">2</span><span class="k">3</span> 平穩／普通／運動檔　<span class="k">C</span> 換視角　<span class="k">Q</span><span class="k">E</span> 鏡頭下上</li>
+      <li>手機：用畫面下方兩個搖桿和右上的按鈕。放開搖桿會自動煞車定點。</li>
+    </ul>
+    <p id="rcTip" class="rc" style="display:none"></p>
+    <div class="row"><button class="btn" id="btnStart">開始飛行</button><button class="btn sub" id="btnDemo">先看自動示範</button></div>
+    <div class="ft">非官方的同好作品，和 DJI 沒有關係；DJI、Neo 是 DJI 的商標。照官方規格做的：機身尺寸、普通檔 8 m/s、運動檔 12 m/s、各檔升降速度、帶保護罩懸停約 16.5 分鐘、鏡頭俯仰 −90°～70°、第一人稱視野 119.8°。估的：平穩檔水平速度、傾角、加速和煞車手感、耗電隨速度的變化。公園、光圈、限高 120 m 和 190 m 範圍是遊戲設定。</div>
+  </div>
+</div>
+<div id="help" class="ov" style="display:none">
+  <div class="card">
+    <h1>怎麼飛<small>按 H 或點一下關閉</small></h1>
+    <div class="sticks">
+      <div><b>左搖桿</b><span class="k">W</span><span class="k">S</span> 上升、下降<br><span class="k">A</span><span class="k">D</span> 機頭左轉、右轉</div>
+      <div><b>右搖桿</b><span class="k">↑</span><span class="k">↓</span> 前進、後退<br><span class="k">←</span><span class="k">→</span> 往左、往右平移</div>
+    </div>
+    <ul>
+      <li><span class="k">T</span> 起飛／降落　<span class="k">空白</span> 煞車　<span class="k">Shift</span> 按住變慢（微調用）</li>
+      <li><span class="k">1</span> 平穩（慢、穩）　<span class="k">2</span> 普通　<span class="k">3</span> 運動（快、煞車距離長）　<span class="k">M</span> 輪流換</li>
+      <li><span class="k">C</span> 換視角（追尾、第一人稱、飛手視角）；滑鼠拖曳轉鏡頭，滾輪拉遠近</li>
+      <li><span class="k">Q</span><span class="k">E</span> 鏡頭往下、往上　<span class="k">X</span> 鏡頭回正</li>
+      <li><span class="k">G</span> 自動返航　<span class="k">P</span> 自動示範　<span class="k">R</span> 重來　<span class="k">N</span> 聲音</li>
+      <li>右搖桿也可以用 <span class="k">I</span><span class="k">K</span><span class="k">J</span><span class="k">L</span>；接手把也能飛。</li>
+      <li>DJI 遙控器（RC-N3）：線上版接不到。把專案下載到自己的電腦，用裡面的「開始遙控器飛行」打開才接得上。左桿往上推住＝起飛；降到地面後左桿往下拉住＝停槳。</li>
+      <li>遙控器返航鍵：按住 1 秒＝自動返航，短按＝急停懸停，返航中短按＝取消。第一次按的那顆鍵會被記成返航鍵；記錯了按 <span class="k">B</span> 重新認。</li>
+      <li>自動返航三種：自己按（<span class="k">G</span> 或返航鍵）、電量只夠飛回來、遙控器斷訊超過 6 秒。先升到 30 m 再飛回停機坪降落；離停機坪不到 5 m 直接降落。</li>
+    </ul>
+    <p><b>光圈：</b>要從有箭頭的那一面穿過去。橘色是下一個，上面有一道光柱；畫面邊緣的箭頭會指方向。</p>
+    <p><b>碰撞：</b>輕輕擦到會被保護罩彈開；速度超過大約 6.5 m/s 撞上去、或掉進池塘就摔機，從上一個光圈重新開始。</p>
+    <p><b>降落：</b>按 <span class="k">T</span> 自動降落，或把左搖桿往下拉到底。機身正下方的黑影就是落點。</p>
+  </div>
+</div>
+<div id="fin" class="ov" style="display:none">
+  <div class="card">
+    <h1 id="finH">完成！</h1>
+    <div id="finT">00:00.0</div>
+    <p id="finM"></p><p id="finB"></p><p id="rcFin" class="rc ok" style="display:none">遙控器：左桿往上推住＝再飛一次</p>
+    <div class="row"><button class="btn" id="btnAgain">再飛一次</button><button class="btn sub" id="btnFree">自由飛行</button></div>
+  </div>
+</div>
+<div id="load">載入中…</div>
+<script>
+const D=/*__DATA__*/null;
+(async()=>{
+/*__CODE__*/
+})().catch(e=>{console.error(e);const l=document.getElementById('load');l.style.display='flex';l.innerHTML='載入失敗：'+String(e&&e.message||e).replace(/</g,'&lt;')+'<br><small>（找不到 three.js：請把 three.module.min.js 放在同一個資料夾，或確認能連到網路）</small>';});
+</script>
+</body>
+</html>
