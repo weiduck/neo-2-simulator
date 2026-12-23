@@ -1,7 +1,7 @@
 // ================= 60 介面：搖桿、儀表、小地圖、指引、聲音、紀錄 =================
 const fmtT=t=>{const m=Math.floor(t/60),s=t-m*60;return String(m).padStart(2,'0')+':'+(s<10?'0':'')+s.toFixed(1);};
 const GATE_NAME=['草地','池塘前','橋下','山腳','山腰','山丘西側','涼亭','林蔭道','球門','回程'];
-// ---- 搖桿輸入：鍵盤、螢幕上的兩個搖桿、手把、真的遙控器，合成同一組數值 ----
+// ---- 搖桿輸入：鍵盤、螢幕上的兩個搖桿、手把、鏡頭體感、真的遙控器，合成同一組數值 ----
 const touch={l:{id:-1,x:0,y:0},r:{id:-1,x:0,y:0}},kb={lx:0,ly:0,rx:0,ry:0},U={lx:0,ly:0,rx:0,ry:0,brake:false};
 const held={brake:false,gimUp:false,gimDn:false};
 const SH={lx:0,ly:0,rx:0,ry:0};                                  // 畫面上搖桿圓點顯示的值（自動飛行時顯示自動駕駛打的桿）
@@ -37,6 +37,7 @@ function readInput(dt){
       const a=gp.axes.map(dz);if(Math.abs(a[0])+Math.abs(a[1])>0){lx=expo(a[0]);ly=-expo(a[1]);}if(Math.abs(a[2])+Math.abs(a[3])>0){rx=expo(a[2]);ry=-expo(a[3]);}
       const B=i=>!!(gp.buttons[i]&&gp.buttons[i].pressed),edge=(i,code)=>{const p=B(i);if(p&&!padPrev[i])onKey(code);padPrev[i]=p;};
       edge(0,'KeyT');edge(2,'KeyC');edge(3,'KeyM');edge(8,'KeyG');edge(9,'KeyR');if(B(1))brake=true;if(B(5))gUp=true;if(B(4))gDn=true;break;}}catch(_){padOK=false;}}
+  if(BD.on){const o=BD.B.out;if(o.lx)lx=o.lx*BK.yawK;if(o.ly)ly=o.ly;if(o.rx)rx=o.rx;if(o.ry)ry=o.ry;}   // 鏡頭體感（67_體感.js）：有動作就以身體為準；沒接手時四軸都是 0
   if(RC.brakeT>0){RC.brakeT-=dt;brake=true;}                 // 遙控器短按返航鍵＝急停懸停
   const rc=rcLive();if(rc){if(RC.lx)lx=expo(RC.lx);if(RC.ly)ly=expo(RC.ly);if(RC.rx)rx=expo(RC.rx);if(RC.ry)ry=expo(RC.ry);}   // 遙控器有推桿就以遙控器為準
   U.lx=clamp(lx,-1,1);U.ly=clamp(ly,-1,1);U.rx=clamp(rx,-1,1);U.ry=clamp(ry,-1,1);U.brake=brake;U.gim=clamp((gUp?1:0)-(gDn?1:0)+(rc?RC.cam:0),-1,1);return U;}

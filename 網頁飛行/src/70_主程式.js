@@ -52,6 +52,7 @@ function handleEvents(){
 function onKey(code){
   if(code==='KeyN'){setSound(!sndOn);if(started)toast(sndOn?'聲音：開':'聲音：關','',1);return;}
   if(code==='KeyU'){wsPick();return;}                       // 連接 DJI 遙控器（網頁直接讀；要由按鍵或按鈕觸發）
+  if(code==='KeyV'){if(!started)begin(false);if(helpOn)showHelp(false);toggleBody();return;}   // 鏡頭體感開關（開始畫面按了就直接進遊戲，在停機坪上校正）
   if(!started){if(code==='Enter'||code==='Space'||code==='KeyT')begin(false);else if(code==='KeyP')begin(true);return;}
   if(helpOn){if(['KeyH','Escape','Enter','Space'].includes(code))showHelp(false);return;}
   if(finOn){if(code==='Enter'){command(S,'reset');return;}if(code==='Escape'){hideFin();return;}}
@@ -111,7 +112,9 @@ function camIntro(t){const a=t*0.22+0.7,r=0.6;cam.position.set(Math.cos(a)*r,HOM
 function updateHint(d,R){
   if(!started){hint('','');return;}
   const K=k=>'<span class="k">'+k+'</span>',rc=rcLive(),TO=rc?'左桿往上推（或按 '+K('T')+'）起飛':'按 '+K('T')+' 起飛';
+  const bh=bodyHint(d,R);
   if(d.st==='crash'||d.st==='down')hint('摔機了，馬上重來…','warn');
+  else if(bh)hint(bh[0],bh[1]);
   else if(S.auto==='demo')hint('自動示範中：動一下搖桿，或按 '+K('P')+' 就換你飛','');
   else if(S.auto==='rth')hint('自動返航中：'+(rc&&RC.kl>=0?'短按返航鍵、':'')+'動一下搖桿，或按 '+K('G')+' 取消','');
   else if(R.done)hint(d.st==='idle'?'自由飛行：'+TO+'，按 '+K('R')+' 重新計時':'自由飛行：按 '+K('R')+' 重新計時','');
@@ -165,7 +168,7 @@ function rcStep(dt){
 // ---- 主迴圈：物理固定每秒 120 步，畫面照螢幕的更新率 ----
 let last=performance.now(),acc=0,frames=0;
 function tick(dt){
-  tNow+=dt;readInput(dt);rcStep(dt);
+  tNow+=dt;bodyTick(dt);readInput(dt);rcStep(dt);
   if(started&&!helpOn){acc+=dt;let n=0;
     while(acc>=H_FIX&&n<24){stepGame(S,U,H_FIX);acc-=H_FIX;n++;if(S.events.length)handleEvents();}
     if(acc>H_FIX)acc=0;
@@ -186,9 +189,11 @@ function tick(dt){
 function frame(now){requestAnimationFrame(frame);const dt=clamp((now-last)/1000,0.001,0.1);last=now;tick(dt);}
 
 // ---- 測試用的掛勾（玩的時候用不到） ----
-window.__neo={S,U,RC,WS,wsPick,wsAuto,wsClose,command,onKey,tick,handleEvents,GATES,get state(){const d=S.d,R=S.R;return {st:d.st,x:+d.x.toFixed(2),y:+d.y.toFixed(2),z:+d.z.toFixed(2),psi:+d.psi.toFixed(3),
+window.__neo={S,U,RC,WS,wsPick,wsAuto,wsClose,command,onKey,tick,handleEvents,GATES,
+  BD,BK,bodyStart,bodyStop,bodyFeed,bodyFake(){bodyStop();BD.B=makeBody();BD.fake=true;BD.on=true;BD.pe=1;bodyUi(true);},   // 體感測試：不開鏡頭，骨架由外面餵 bodyFeed(lm,asp,dt)
+  get state(){const d=S.d,R=S.R;return {st:d.st,x:+d.x.toFixed(2),y:+d.y.toFixed(2),z:+d.z.toFixed(2),psi:+d.psi.toFixed(3),
     v:+Math.hypot(d.vx,d.vz).toFixed(2),vy:+d.vy.toFixed(2),mode:d.mode,batt:+d.batt.toFixed(3),gate:R.i,t:+R.t.toFixed(2),done:R.done,auto:S.auto,crashes:S.crashes,hits:hitN,
-    cam:camMode,gim,started,frames,tris:renderer.info.render.triangles,calls:renderer.info.render.calls,droneTris};},
+    cam:camMode,gim,started,frames,body:BD.on?{cal:!!BD.B.cal,eng:BD.B.eng,act:BD.B.act,msg:BD.B.msg}:null,tris:renderer.info.render.triangles,calls:renderer.info.render.calls,droneTris};},
   setCam(i){camMode=i;},setGim(v){gim=v;},chase:CH,
   // 不等畫面，直接把物理往前推 sec 秒（示範跑完整圈用）
   run(sec,inp){const n=Math.round(sec/H_FIX);for(let i=0;i<n;i++){stepGame(S,inp||ZERO,H_FIX);if(S.events.length)handleEvents();}return this.state;}};

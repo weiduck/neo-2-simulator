@@ -49,6 +49,14 @@ kbd{font:700 9px/1 ui-monospace,Menlo,monospace;background:rgba(255,255,255,.22)
 #ptr{position:absolute;display:none;transform:translate(-50%,-50%);text-align:center;font-size:12px;font-weight:800;color:#ffb637;white-space:nowrap}
 #ptr i{display:block;width:0;height:0;margin:0 auto 2px;border-left:16px solid #ffa41c;border-top:9px solid transparent;border-bottom:9px solid transparent;filter:drop-shadow(0 1px 2px rgba(0,0,0,.6))}
 #ptr:not(.off) i{border-left-width:10px;border-top-width:6px;border-bottom-width:6px}
+#body{position:absolute;left:10px;top:160px;width:188px;z-index:3;border-radius:12px;overflow:hidden;background:rgba(10,24,40,.72);pointer-events:none;text-shadow:0 1px 3px rgba(6,20,40,.8);transition:width .25s}
+#body[hidden]{display:none}#body.big{width:min(340px,calc(100% - 20px))}
+#bodyc{display:block;width:100%;height:auto}
+#bodya{position:absolute;left:0;right:0;top:5px;text-align:center;font-size:17px;font-weight:800;color:#ffd34d;letter-spacing:1px}
+#body.big #bodya{font-size:22px}
+#bodyp{height:4px;background:rgba(255,255,255,.18);opacity:0;transition:opacity .2s}#bodyp i{display:block;height:100%;width:0;background:#ffa41c}
+#bodyt{padding:4px 8px 3px;font-size:11.5px;font-weight:700;line-height:1.4;min-height:23px}#body.big #bodyt{font-size:14px;padding:6px 10px 5px}
+#bodyl{padding:0 8px 6px;font-size:10.5px;line-height:1.55;opacity:.88}#body.big #bodyl{font-size:12px;padding:0 10px 8px}
 #fpv{position:absolute;inset:0;display:none}
 #fpv i{position:absolute;width:26px;height:26px;border:2px solid rgba(255,255,255,.75)}
 #fpv i:nth-child(1){left:22%;top:20%;border-right:0;border-bottom:0}#fpv i:nth-child(2){right:22%;top:20%;border-left:0;border-bottom:0}
@@ -77,6 +85,7 @@ kbd{font:700 9px/1 ui-monospace,Menlo,monospace;background:rgba(255,255,255,.22)
 #load{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;background:#19324f;z-index:9;font-size:15px;text-align:center;padding:20px;line-height:1.7}
 @media (min-width:900px){#start{justify-content:flex-start;padding-left:4%;background:linear-gradient(90deg,rgba(8,20,40,.5),rgba(8,20,40,0) 70%)}#start .card{max-width:500px}}
 @media (max-width:620px){
+  #body{width:150px}#bodyl{display:none}#bodya{font-size:14px}
   #tele{width:150px;padding:6px 8px;font-size:11px}.nums b{font-size:17px}.nums em{width:24px;font-size:10px}
   #mini{width:104px;height:104px}#bar{top:120px;width:104px;gap:3px}#bar button{font-size:10px;padding:0 4px;height:25px}#bar kbd{display:none}
   #race{left:10px;top:auto;bottom:140px;transform:none;font-size:12px;padding:5px 10px}
@@ -85,7 +94,7 @@ kbd{font:700 9px/1 ui-monospace,Menlo,monospace;background:rgba(255,255,255,.22)
   .stick{width:104px;height:104px;bottom:14px}#sl{left:10px}#sr{right:10px}
   .card{padding:14px 15px}.card h1{font-size:20px}.card ul{font-size:12px}.sticks div{font-size:11.5px;padding:6px 8px}
 }
-@media (max-height:470px){#bar{grid-template-columns:1fr 1fr 1fr;width:226px}#mini{display:none}#bar{top:10px}}
+@media (max-height:470px){#bar{grid-template-columns:1fr 1fr 1fr;width:226px}#mini{display:none}#bar{top:10px}#bodyl{display:none}}
 </style>
 </head>
 <body>
@@ -109,6 +118,7 @@ kbd{font:700 9px/1 ui-monospace,Menlo,monospace;background:rgba(255,255,255,.22)
     <button data-h="gimUp">鏡頭▲<kbd>E</kbd></button><button data-h="gimDn">鏡頭▼<kbd>Q</kbd></button>
     <button id="bDemo" data-k="KeyP">示範<kbd>P</kbd></button><button data-k="KeyR">重來<kbd>R</kbd></button>
     <button id="bSnd" data-k="KeyN">聲音<kbd>N</kbd></button><button data-k="KeyH">說明<kbd>H</kbd></button>
+    <button id="bBody" data-k="KeyV" style="grid-column:1/-1">鏡頭體感<kbd>V</kbd></button>
   </div>
   <div id="ptr"><i></i><span></span></div>
   <div id="toast"></div>
@@ -116,6 +126,11 @@ kbd{font:700 9px/1 ui-monospace,Menlo,monospace;background:rgba(255,255,255,.22)
   <button id="btnTL" class="go" data-k="KeyT">起飛<kbd>T</kbd></button>
   <div id="sl" class="stick"><span>升降・轉向　W A S D</span><i id="kl"></i></div>
   <div id="sr" class="stick"><span>前後・左右　方向鍵</span><i id="kr"></i></div>
+</div>
+<div id="body" hidden>
+  <canvas id="bodyc" width="480" height="270"></canvas><div id="bodya"></div>
+  <div id="bodyp"><i></i></div><div id="bodyt"></div>
+  <div id="bodyl">舉高＝升　放下＝降　打平＝停<br>蹲下＝前進　手往前伸＝後退<br>身體往左右倒＝往左右飛<br>左手高右手低＝右轉，反過來左轉</div>
 </div>
 <div id="start" class="ov" style="display:none">
   <div class="card">
@@ -133,8 +148,9 @@ kbd{font:700 9px/1 ui-monospace,Menlo,monospace;background:rgba(255,255,255,.22)
     <p id="rcTip" class="rc" style="display:none"></p>
     <p id="wsBox" class="rc ws" style="display:none"><button class="btn sm" id="btnRc">連接 DJI 遙控器</button><span id="wsMsg"></span></p>
     <p id="wsNo" class="no" style="display:none">有 DJI RC-N3 遙控器？用 Chrome 或 Edge 電腦版開這一頁，就能接上它飛。</p>
-    <div class="row"><button class="btn" id="btnStart">開始飛行</button><button class="btn sub" id="btnDemo">先看自動示範</button></div>
-    <div class="ft">非官方的同好作品，和 DJI 沒有關係；DJI、Neo 是 DJI 的商標。照官方規格做的：機身尺寸、普通檔 8 m/s、運動檔 12 m/s、各檔升降速度、帶保護罩懸停約 16.5 分鐘、鏡頭俯仰 −90°～70°、第一人稱視野 119.8°。估的：平穩檔水平速度、傾角、加速和煞車手感、耗電隨速度的變化。公園、光圈、限高 120 m 和 190 m 範圍是遊戲設定。</div>
+    <div class="row"><button class="btn" id="btnStart">開始飛行</button><button class="btn sub" id="btnDemo">先看自動示範</button><button class="btn sub" id="btnBody">用鏡頭體感飛</button></div>
+    <p id="bodyNo" class="no" style="display:none">鏡頭體感（用身體動作飛）在這個視窗開不了：請用瀏覽器直接開這一頁。</p>
+    <div class="ft">非官方的同好作品，和 DJI 沒有關係；DJI、Neo 是 DJI 的商標。照官方規格做的：機身尺寸、普通檔 8 m/s、運動檔 12 m/s、各檔升降速度、帶保護罩懸停約 16.5 分鐘、鏡頭俯仰 −90°～70°、第一人稱視野 119.8°。估的：平穩檔水平速度、傾角、加速和煞車手感、耗電隨速度的變化。公園、光圈、限高 120 m 和 190 m 範圍是遊戲設定。鏡頭體感的動作門檻也是估的。</div>
   </div>
 </div>
 <div id="help" class="ov" style="display:none">
@@ -153,6 +169,7 @@ kbd{font:700 9px/1 ui-monospace,Menlo,monospace;background:rgba(255,255,255,.22)
       <li>右搖桿也可以用 <span class="k">I</span><span class="k">K</span><span class="k">J</span><span class="k">L</span>；接手把也能飛。</li>
       <li>DJI 遙控器（RC-N3）：用 Chrome 或 Edge 電腦版開這一頁，USB 線接上、遙控器開機，按開始畫面的「連接 DJI 遙控器」或按 <span class="k">U</span>，在跳出的清單選遙控器（RC-N3 顯示成 C5，有兩個的話，選了沒反應就換另一個）。<b>先確認真的無人機是關機的。</b>左桿往上推住＝起飛；降到地面後左桿往下拉住＝停槳。</li>
       <li>遙控器返航鍵：按住 1 秒＝自動返航，短按＝急停懸停，返航中短按＝取消。第一次按的那顆鍵會被記成返航鍵；記錯了按 <span class="k">B</span> 重新認。</li>
+      <li>鏡頭體感：按 <span class="k">V</span> 或「鏡頭體感」，允許使用相機，退後到鏡頭看得到頭到屁股，<b>雙手往兩邊打平站 1 秒</b>校正。雙手舉高＝起飛、上升；放下＝下降（落地會自己停槳）；打平＝維持高度；蹲下＝前進；雙手往前伸＝後退；身體往左右倒＝往左右飛；一手高一手低＝轉向（左手高右手低＝右轉）。自動示範、自動返航中手可以放下，先放下再打平雙手＝換你飛。影像只在這個瀏覽器裡算，不上傳、不存檔；第一次要連網路下載追蹤程式和模型（約 15 MB）。</li>
       <li>自動返航三種：自己按（<span class="k">G</span> 或返航鍵）、電量只夠飛回來、遙控器斷訊超過 6 秒。先升到 30 m 再飛回停機坪降落；離停機坪不到 5 m 直接降落。</li>
     </ul>
     <p><b>光圈：</b>要從有箭頭的那一面穿過去。橘色是下一個，上面有一道光柱；畫面邊緣的箭頭會指方向。</p>
@@ -164,7 +181,7 @@ kbd{font:700 9px/1 ui-monospace,Menlo,monospace;background:rgba(255,255,255,.22)
   <div class="card">
     <h1 id="finH">完成！</h1>
     <div id="finT">00:00.0</div>
-    <p id="finM"></p><p id="finB"></p><p id="rcFin" class="rc ok" style="display:none">遙控器：左桿往上推住＝再飛一次</p>
+    <p id="finM"></p><p id="finB"></p><p id="rcFin" class="rc ok" style="display:none">遙控器：左桿往上推住＝再飛一次</p><p id="bodyFin" class="rc ok" style="display:none">體感：雙手舉高＝再飛一次</p>
     <div class="row"><button class="btn" id="btnAgain">再飛一次</button><button class="btn sub" id="btnFree">自由飛行</button></div>
   </div>
 </div>
@@ -904,7 +921,7 @@ function lensWorld(out){drone.updateMatrixWorld(true);return headG.localToWorld(
 // ================= 60 介面：搖桿、儀表、小地圖、指引、聲音、紀錄 =================
 const fmtT=t=>{const m=Math.floor(t/60),s=t-m*60;return String(m).padStart(2,'0')+':'+(s<10?'0':'')+s.toFixed(1);};
 const GATE_NAME=['草地','池塘前','橋下','山腳','山腰','山丘西側','涼亭','林蔭道','球門','回程'];
-// ---- 搖桿輸入：鍵盤、螢幕上的兩個搖桿、手把、真的遙控器，合成同一組數值 ----
+// ---- 搖桿輸入：鍵盤、螢幕上的兩個搖桿、手把、鏡頭體感、真的遙控器，合成同一組數值 ----
 const touch={l:{id:-1,x:0,y:0},r:{id:-1,x:0,y:0}},kb={lx:0,ly:0,rx:0,ry:0},U={lx:0,ly:0,rx:0,ry:0,brake:false};
 const held={brake:false,gimUp:false,gimDn:false};
 const SH={lx:0,ly:0,rx:0,ry:0};                                  // 畫面上搖桿圓點顯示的值（自動飛行時顯示自動駕駛打的桿）
@@ -940,6 +957,7 @@ function readInput(dt){
       const a=gp.axes.map(dz);if(Math.abs(a[0])+Math.abs(a[1])>0){lx=expo(a[0]);ly=-expo(a[1]);}if(Math.abs(a[2])+Math.abs(a[3])>0){rx=expo(a[2]);ry=-expo(a[3]);}
       const B=i=>!!(gp.buttons[i]&&gp.buttons[i].pressed),edge=(i,code)=>{const p=B(i);if(p&&!padPrev[i])onKey(code);padPrev[i]=p;};
       edge(0,'KeyT');edge(2,'KeyC');edge(3,'KeyM');edge(8,'KeyG');edge(9,'KeyR');if(B(1))brake=true;if(B(5))gUp=true;if(B(4))gDn=true;break;}}catch(_){padOK=false;}}
+  if(BD.on){const o=BD.B.out;if(o.lx)lx=o.lx*BK.yawK;if(o.ly)ly=o.ly;if(o.rx)rx=o.rx;if(o.ry)ry=o.ry;}   // 鏡頭體感（67_體感.js）：有動作就以身體為準；沒接手時四軸都是 0
   if(RC.brakeT>0){RC.brakeT-=dt;brake=true;}                 // 遙控器短按返航鍵＝急停懸停
   const rc=rcLive();if(rc){if(RC.lx)lx=expo(RC.lx);if(RC.ly)ly=expo(RC.ly);if(RC.rx)rx=expo(RC.rx);if(RC.ry)ry=expo(RC.ry);}   // 遙控器有推桿就以遙控器為準
   U.lx=clamp(lx,-1,1);U.ly=clamp(ly,-1,1);U.rx=clamp(rx,-1,1);U.ry=clamp(ry,-1,1);U.brake=brake;U.gim=clamp((gUp?1:0)-(gDn?1:0)+(rc?RC.cam:0),-1,1);return U;}
@@ -1134,6 +1152,194 @@ if(WS.can){try{
   setTimeout(wsAuto,/^(127\.0\.0\.1|localhost)$/.test(location.hostname)?1500:0);       // 本機網址先等一下，讓橋接程式有機會先接上
 }catch(_){}}
 
+// ================= 66 體感判讀：鏡頭看到的人體關鍵點 → 四支搖桿的值（和畫面無關，node 也能跑：測試_體感.mjs） =================
+// 關鍵點是 MediaPipe Pose 的 33 點：x、y 是畫面比例（0–1，y 往下）。影像沒有左右鏡射，所以「使用者的左邊」在畫面右邊（x 比較大）。
+// 動作和方向是照使用者說的：雙手舉高＝上升、雙手放下＝下降、打平＝維持高度、身體左右倒＝往左右飛、蹲下＝前進、雙手往前伸＝後退。
+// 一手高一手低（像飛機壓翼）＝轉向，是另外補的。下面所有門檻數字都是估的，沒有真人量過。
+const BK={
+  calSec:1.0,                 // 雙手打平站好要撐幾秒才算校正完成
+  flatDeg:18,fullDeg:55,      // 手臂離水平 18° 內算「打平」（不升不降）；舉到／放到 55° 就是全速
+  bankDz:12,bankFull:38,      // 壓翼轉向：兩手仰角差的一半，12° 內不轉，38° 轉到底
+  leanDz:4,leanFull:15,       // 身體往旁邊倒：4° 內不動，15° 到底
+  sqDz:0.18,sqFull:0.5,       // 蹲：肩膀比校正時低多少（以肩寬為單位）
+  fwd0:0.68,fwd1:0.42,        // 手往前伸：手臂在畫面上看起來剩幾成長（0.68 開始算，0.42 算全伸）
+  elb0:0.44,elb1:0.32,        //   同時上臂也要變短（手抱胸、手插腰時上臂是垂著的，不算往前伸）
+  fwdHold:0.25,               // 往前伸要撐幾秒才算（手從前面舉起來會短暫經過）
+  upDeg:45,upSec:0.45,        // 在地面：雙手舉過 45° 撐 0.45 秒＝起飛
+  engSec:0.5,offSec:0.3,      // 打平半秒＝接手；要先離開打平 0.3 秒才算「重新」打平
+  autoGuard:1.5,              // 自動飛行剛開始的 1.5 秒不算（電量不足自己返航時，人還在做上一個動作）
+  lostHold:0.5,lostDrop:1.0,  // 看不到人 0.5 秒＝放開搖桿（懸停）；超過 1 秒要重新打平才接手
+  kMin:0.75,kMax:1.33,kSec:0.8,   // 走近走遠到身體大小差這麼多，持續 0.8 秒＝重新校正
+  tau:0.13,                   // 輸出的平滑時間
+  yawK:0.7,                   // 轉向最多只用到七成（普通檔約每秒 77°）：身體的動作比搖桿粗，轉太快會暈
+};
+const bdC=(v,a,b)=>v<a?a:v>b?b:v,bdDeg=180/Math.PI;
+const bdUp=(v,a,b)=>bdC((v-a)/(b-a),0,1);                 // a 以下＝0，b 以上＝1
+const bdSym=(v,a,b)=>v>=0?bdUp(v,a,b):-bdUp(-v,a,b);      // 正負對稱，中間 ±a 是死區
+function makeBody(){return {cal:null,acc:null,calT:0,eng:1,engT:0,offT:0,autoT:9,reT:0,lostT:0,fwdT:0,upT:0,armed:true,sinceFire:9,kT:0,wasAir:false,wasAuto:false,
+  out:{lx:0,ly:0,rx:0,ry:0},raw:{lx:0,ly:0,rx:0,ry:0},fire:false,grab:false,flat:false,act:'',msg:'',prog:0,m:null,hold:{L:null,R:null,tL:9,tR:9}};}
+// 一格關鍵點量成幾個數（單位：畫面高度）。看不到兩邊肩膀回 null。
+function bodyRead(lm,asp){
+  if(!lm||lm.length<25)return null;
+  const vis=(p,t)=>!!p&&(p.visibility==null||p.visibility>t),inn=(p,m)=>!!p&&p.x>-m&&p.x<1+m&&p.y>-m&&p.y<1+m;
+  const ls=lm[11],rs=lm[12],lh=lm[23],rh=lm[24];
+  if(!(vis(ls,0.5)&&vis(rs,0.5)&&inn(ls,0.02)&&inn(rs,0.02)))return null;
+  const sx=(ls.x+rs.x)/2,sy=(ls.y+rs.y)/2,sw=Math.hypot((ls.x-rs.x)*asp,ls.y-rs.y);if(sw<0.03)return null;
+  let hipOk=vis(lh,0.3)&&vis(rh,0.3)&&inn(lh,0.3)&&inn(rh,0.3),torso=0,spine=0;
+  if(hipOk){const dx=(sx-(lh.x+rh.x)/2)*asp,dy=(lh.y+rh.y)/2-sy;torso=Math.hypot(dx,dy);if(dy>sw*0.4)spine=Math.atan2(dx,dy)*bdDeg;else hipOk=false;}   // 脊椎：正＝往使用者的左邊倒
+  const tilt=Math.atan2(rs.y-ls.y,(ls.x-rs.x)*asp)*bdDeg;                                              // 肩線：正＝左肩比較高（＝往右倒）
+  const arm=(s,e,w)=>{const wOk=vis(w,0.3)&&inn(w,0.35),eOk=vis(e,0.3)&&inn(e,0.35);if(!wOk&&!eOk)return null;
+    const ex=eOk?(e.x-s.x)*asp:0,ey=eOk?s.y-e.y:0,le=eOk?Math.hypot(ex,ey):-1;let dx,dy,len;
+    if(wOk){dx=(w.x-s.x)*asp;dy=s.y-w.y;len=Math.hypot(dx,dy);}else{dx=ex;dy=ey;len=le*1.9;}           // 手腕看不清楚：改用上臂的方向
+    return {elev:Math.atan2(dy,Math.abs(dx))*bdDeg,len,le,wOk,wIn:wOk&&inn(w,0.01)};};
+  return {sx,sy,sw,torso,hipOk,hipIn:hipOk&&inn(lh,0.02)&&inn(rh,0.02),spine,tilt,L:arm(ls,lm[13],lm[15]),R:arm(rs,lm[14],lm[16])};}
+// 走一格。ctx：ground＝現在舉手會起飛（在地面待命或完成畫面）、air＝飛機在飛（含起飛、降落中）、auto＝自動示範或自動返航中
+// 回傳後看 B.out（四軸 −1～1）、B.fire（這一格觸發起飛）、B.grab（這一格從自動飛行手上接手）、B.act（動作名稱）、B.msg（給人看的狀態）、B.prog（進度 0–1）
+// B.eng：0＝自動飛行中，要先離開打平；1＝等打平（輸出 0＝懸停）；2＝操控中
+function bodyStep(B,lm,asp,dt,ctx){
+  B.fire=false;B.grab=false;B.prog=0;B.sinceFire+=dt;B.autoT+=dt;B.reT-=dt;
+  if(ctx.auto&&!B.wasAuto){B.eng=0;B.engT=B.offT=B.autoT=0;}                                  // 自動飛行開始：手可以放下，不會被當成「下降」
+  if(ctx.air&&!B.wasAir&&!ctx.auto&&B.sinceFire>3&&B.eng===2){B.eng=1;B.engT=0;}      // 不是用舉手起飛的（鍵盤、遙控器、摔機後重來）：先懸停，打平才接手
+  B.wasAuto=!!ctx.auto;B.wasAir=!!ctx.air;
+  const m=bodyRead(lm,asp),o=B.out,r=B.raw;B.m=m;
+  const ease=(tx,ty,ux,uy)=>{const a=1-Math.exp(-dt/BK.tau),f=(v,t)=>{v+=(t-v)*a;return Math.abs(v)<0.02&&t===0?0:v;};o.lx=f(o.lx,tx);o.ly=f(o.ly,ty);o.rx=f(o.rx,ux);o.ry=f(o.ry,uy);};
+  if(!m){B.lostT+=dt;B.acc=null;B.calT=0;B.upT=0;B.engT=0;B.fwdT=0;B.flat=false;B.act='';
+    if(B.lostT>BK.lostHold){r.lx=r.ly=r.rx=r.ry=0;ease(0,0,0,0);}
+    if(B.lostT>BK.lostDrop&&B.eng===2)B.eng=1;
+    B.msg=B.cal?'看不到你':'看不到你：退後到頭到屁股都在畫面裡';return B;}
+  B.lostT=0;const L=m.L,R=m.R;
+  // ---- 還沒校正：雙手打平站好別動 ----
+  if(!B.cal){r.lx=r.ly=r.rx=r.ry=0;ease(0,0,0,0);B.act='';B.flat=false;
+    const inView=m.hipIn&&L&&R&&L.wIn&&R.wIn;
+    const T=inView&&Math.abs(L.elev)<15&&Math.abs(R.elev)<15&&L.len>m.sw*1.05&&R.len>m.sw*1.05&&Math.abs(m.tilt)<9&&Math.abs(m.spine)<9;
+    if(!T){B.acc=null;B.calT=0;B.msg=inView?(B.reT>0?'你換位置了：重新':'')+'雙手往兩邊打平，站好別動':'再退後一點：頭到屁股、打平的雙手都要在畫面裡';return B;}
+    let a=B.acc;if(a&&Math.hypot((m.sx-a.x0)*asp,m.sy-a.y0)>m.sw*0.18){a=null;B.calT=0;}                // 人在動：重新數
+    if(!a)a=B.acc={n:0,sy:0,sw:0,torso:0,aL:0,aR:0,spine:0,tilt:0,x0:m.sx,y0:m.sy};
+    a.n++;a.sy+=m.sy;a.sw+=m.sw;a.torso+=m.torso;a.aL+=L.len;a.aR+=R.len;a.spine+=m.spine;a.tilt+=m.tilt;B.calT+=dt;B.prog=bdC(B.calT/BK.calSec,0,1);B.msg='很好，別動…';
+    if(B.calT>=BK.calSec){const n=a.n;B.cal={sy:a.sy/n,sw:a.sw/n,K:a.sw/a.torso,aL:a.aL/n,aR:a.aR/n,spine:a.spine/n,tilt:a.tilt/n};
+      B.acc=null;B.calT=0;B.kT=0;B.fwdT=0;B.upT=0;B.armed=true;B.eng=ctx.auto?0:2;B.engT=B.offT=0;B.hold={L:null,R:null,tL:9,tR:9};B.msg='校正好了';B.prog=1;}
+    return B;}
+  // ---- 已校正 ----
+  const c=B.cal,k=Math.max(m.sw,m.hipOk?m.torso*c.K:0)/c.sw;        // 現在的身體大小是校正時的幾倍（肩寬和上半身長取大的：側身或彎腰都不會誤判）
+  if(k<BK.kMin||k>BK.kMax){B.kT+=dt;if(B.kT>BK.kSec){B.cal=null;B.acc=null;B.calT=0;B.kT=0;B.reT=4;if(B.eng===2)B.eng=1;r.lx=r.ly=r.rx=r.ry=0;ease(0,0,0,0);B.act='';B.msg='你換位置了：重新雙手打平站好';return B;}}
+  else B.kT=0;
+  const H=B.hold,A=(a,cl,s)=>{                                       // 每隻手：仰角、看起來多長、往前伸的程度（0–1）
+    if(!a){H['t'+s]+=dt;return H['t'+s]<0.6?H[s]:null;}
+    const len=a.len/(cl*k);let f=bdUp(BK.fwd0-len,0,BK.fwd0-BK.fwd1);if(a.le>=0)f=Math.min(f,bdUp(BK.elb0-a.le/(cl*k),0,BK.elb0-BK.elb1));
+    H['t'+s]=0;return H[s]={elev:a.elev,len,fwd:f};};
+  const aL=A(L,c.aL,'L'),aR=A(R,c.aR,'R'),both=!!(aL&&aR);
+  const lean=m.hipOk?0.7*(m.spine-c.spine)-0.3*(m.tilt-c.tilt):-(m.tilt-c.tilt);      // 正＝往使用者的左邊倒
+  const sq=(m.sy-c.sy)/c.sw,fw=bdUp(sq,BK.sqDz,BK.sqFull);                            // 蹲
+  const upDn=a=>a?bdSym(a.elev,BK.flatDeg,BK.fullDeg)*(1-a.fwd):0;
+  const bk=both?Math.min(aL.fwd,aR.fwd):0;if(bk>0.35)B.fwdT+=dt;else B.fwdT=0;
+  r.ly=(upDn(aL)+upDn(aR))/2;
+  r.lx=both?bdSym((aL.elev-aR.elev)/2+0.5*lean,BK.bankDz,BK.bankFull)*(1-aL.fwd)*(1-aR.fwd):0;   // 左手高右手低＝機頭右轉
+  r.rx=-bdSym(lean,BK.leanDz,BK.leanFull);                                             // 往哪邊倒就往哪邊飛
+  r.ry=fw>0?fw:(B.fwdT>=BK.fwdHold?-bk:0);                                             // 蹲著時手往前伸是為了平衡，不算後退
+  const flat=both&&Math.abs(aL.elev)<BK.flatDeg&&Math.abs(aR.elev)<BK.flatDeg&&aL.len>0.72&&aR.len>0.72,neutral=flat&&!r.lx&&!r.rx&&!r.ry;B.flat=flat;
+  if(neutral)c.sy+=(m.sy-c.sy)*Math.min(1,dt/4);                                       // 站姿慢慢變了：基準跟著修
+  // ---- 在地面：雙手舉高＝起飛（或完成畫面的「再飛一次」） ----
+  const up=both&&aL.elev>BK.upDeg&&aR.elev>BK.upDeg&&aL.fwd<0.5&&aR.fwd<0.5;
+  if(ctx.ground&&up&&B.armed){B.upT+=dt;B.prog=bdC(B.upT/BK.upSec,0,1);if(B.upT>=BK.upSec){B.upT=0;B.armed=false;B.fire=true;B.sinceFire=0;B.eng=2;}}
+  else{B.upT=0;if(!up&&r.ly<0.2)B.armed=true;}
+  // ---- 接手 ----
+  if(B.eng===0){if(!flat&&B.autoT>BK.autoGuard){B.offT+=dt;if(B.offT>BK.offSec){B.eng=1;B.engT=0;}}else B.offT=0;}
+  else if(B.eng===1&&(ctx.air||ctx.auto)){if(neutral){B.engT+=dt;B.prog=bdC(B.engT/BK.engSec,0,1);if(B.engT>=BK.engSec){B.eng=2;B.engT=0;if(ctx.auto)B.grab=true;}}else B.engT=0;}
+  if(B.eng===2)ease(r.lx,r.ly,r.rx,r.ry);else ease(0,0,0,0);
+  // ---- 給人看的字 ----
+  const n=[];if(r.ly>0.15)n.push('上升');else if(r.ly<-0.15)n.push('下降');if(r.ry>0.15)n.push('前進');else if(r.ry<-0.15)n.push('後退');
+  if(r.rx>0.15)n.push('右移');else if(r.rx<-0.15)n.push('左移');if(r.lx>0.15)n.push('右轉');else if(r.lx<-0.15)n.push('左轉');
+  B.act=n.length?n.slice(0,2).join('＋'):flat?'打平':'';
+  B.msg=ctx.ground?(B.upT>0?'起飛…':'雙手舉高＝起飛'):ctx.auto?(B.eng===0?'自動飛行中，手可以放下':'打平雙手＝換你飛'):ctx.air?(B.eng===2?'操控中':'雙手打平＝接手'):'';
+  return B;}
+
+// ================= 67 體感：電腦上方的鏡頭看身體動作 → 搖桿（判讀規則在 66_體感判讀.js） =================
+// 影像只在這個瀏覽器裡算，不上傳、不存檔。追蹤用的函式庫和模型第一次開體感時才從網路抓（約 15 MB）：
+//   函式庫 MediaPipe Tasks Vision 來自 jsDelivr，人體模型 Pose Landmarker (lite) 來自 Google 的模型庫。
+// 固定用 0.10.21：這一版不會回傳使用統計（1.x 會送到 Google，所以不用）。
+const MPV='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21',MPM='https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
+const BD={on:false,busy:false,fake:false,gen:0,pose:null,vid:null,stream:null,lastV:-1,lastD:0,msg:null,act:null,big:null,lm:null,asp:16/9,n:0,g:null,posT:0,pe:1,test:null,B:makeBody()};
+let bodyLib=null;
+function bodyCan(){try{const md=navigator.mediaDevices;if(!md||!md.getUserMedia)return false;const fp=document.featurePolicy||document.permissionsPolicy;if(fp&&fp.allowsFeature&&!fp.allowsFeature('camera'))return false;return true;}catch(e){return false;}}
+function bodyMsg(s){if(BD.msg!==s){BD.msg=s;$('bodyt').textContent=s;}}
+function bodyUi(on){$('body').hidden=!on;$('bBody').classList.toggle('on',on);$('bodyFin').style.display=on?'block':'none';if(!on){BD.msg=BD.act=BD.big=null;}}
+function bodyStop(){BD.on=false;BD.fake=false;BD.lm=null;BD.B=makeBody();
+  if(BD.stream){BD.stream.getTracks().forEach(t=>t.stop());BD.stream=null;}if(BD.vid){BD.vid.srcObject=null;BD.vid=null;}bodyUi(false);}
+async function bodyStart(){
+  if(BD.busy||BD.on)return;
+  if(!BD.test&&!bodyCan()){toast('這個視窗開不了鏡頭：請用瀏覽器直接開這一頁','warn',3.6);return;}
+  const gen=++BD.gen,dead=()=>gen!==BD.gen;BD.busy=true;bodyUi(true);bodyMsg('開鏡頭中…（瀏覽器問要不要用相機時按允許）');bodyDraw();
+  let stream=null,step='cam',lib=null;
+  try{
+    stream=BD.test?BD.test():await navigator.mediaDevices.getUserMedia({video:{width:{ideal:960},height:{ideal:540},facingMode:'user'},audio:false});   // 16:9：雙手打平才放得進畫面
+    if(dead())throw 0;
+    const v=document.createElement('video');v.muted=true;v.playsInline=true;v.srcObject=stream;await v.play();
+    if(dead())throw 0;step='lib';bodyMsg('載入追蹤模型…（第一次約 15 MB）');
+    if(!bodyLib)bodyLib=(async()=>{const m=await import(MPV+'/vision_bundle.mjs'),fs=await m.FilesetResolver.forVisionTasks(MPV+'/wasm');
+      const mk=d=>m.PoseLandmarker.createFromOptions(fs,{baseOptions:{modelAssetPath:MPM,delegate:d},runningMode:'VIDEO',numPoses:1});
+      try{return await mk('GPU');}catch(e){return await mk('CPU');}})();
+    lib=bodyLib;const pose=await lib;
+    if(dead())throw 0;
+    BD.stream=stream;stream=null;BD.vid=v;BD.pose=pose;BD.B=makeBody();BD.lastD=0;BD.lastV=-1;BD.pe=1;BD.fake=false;BD.on=true;
+    toast('體感開了：面對鏡頭，雙手往兩邊打平站好','ok',3);
+  }catch(e){
+    if(stream)stream.getTracks().forEach(t=>t.stop());if(e!==0&&lib&&bodyLib===lib)bodyLib=null;
+    if(gen===BD.gen){bodyStop();if(e!==0){const n=e&&e.name;console.warn('體感',e);
+      toast(step==='lib'?'體感開不起來：追蹤模型載入失敗（要連網路）':n==='NotFoundError'||n==='OverconstrainedError'?'找不到鏡頭':n==='NotReadableError'?'鏡頭被別的程式佔用':'開不了鏡頭：沒有允許使用相機','warn',3.6);}}
+  }finally{if(gen===BD.gen)BD.busy=false;}
+}
+function toggleBody(){if(BD.busy){BD.gen++;BD.busy=false;bodyStop();toast('體感：關','',1.2);}else if(BD.on){bodyStop();toast('體感：關','',1.2);}else bodyStart();}
+// 一格關鍵點進來：判讀 → 起飛、接手 → 更新小畫面
+function bodyFeed(lm,asp,dt){
+  const B=BD.B,d=S.d,had=!!B.cal;
+  const ctx={ground:!helpOn&&(finOn||(d.st==='idle'&&!S.auto)),air:d.st==='fly'||d.st==='takeoff'||d.st==='land'||d.st==='spool',auto:!!S.auto};
+  bodyStep(B,lm,asp,dt,ctx);BD.lm=lm;BD.asp=asp;BD.n++;
+  if(!had&&B.cal){toast(ctx.ground?'校正好了：雙手舉高＝起飛':ctx.auto?'校正好了：自動飛行中，先放下再打平雙手＝換你飛':'校正好了：換你用身體飛','ok',2.6);beep(880,.08);}
+  if(B.fire){if(finOn){command(S,'reset');handleEvents();}else onKey('KeyT');}
+  if(B.grab&&S.auto){command(S,S.auto);handleEvents();}             // 'demo'、'rth' 都是「再下一次＝取消」
+  if(B.cal&&ctx.air&&!ctx.auto&&B.eng!==BD.pe){if(B.eng===2&&!B.fire&&!B.grab&&had)toast('體感接手','ok',1.1);else if(B.eng===1&&BD.pe===2)toast(B.lostT>0?'看不到你：先懸停':'先懸停：雙手打平＝接手','warn',2);}
+  BD.pe=B.eng;bodyDraw();}
+function bodyTick(dt){
+  if(BD.busy&&!BD.on){bodyPlace();return;}
+  if(!BD.on||BD.fake)return;const v=BD.vid,now=performance.now();
+  if(v&&v.readyState>=2&&now-BD.lastD>=40&&v.currentTime!==BD.lastV){
+    const fdt=BD.lastD?Math.min(0.25,(now-BD.lastD)/1000):0.04;BD.lastD=now;BD.lastV=v.currentTime;let lm=null;
+    try{const r=BD.pose.detectForVideo(v,now);lm=r&&r.landmarks&&r.landmarks[0]||null;}catch(e){console.warn('體感',e);}
+    bodyFeed(lm,(v.videoWidth||16)/(v.videoHeight||9),fdt);}
+  else if(BD.lastD&&now-BD.lastD>700){BD.lastD=now-600;bodyFeed(null,BD.asp,0.1);}}     // 鏡頭沒有新畫面：當成看不到人
+// ---- 小畫面：鏡射（像照鏡子）、骨架、校正時的肩膀高度、現在判成哪個動作 ----
+const BODY_LINES=[[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24]];
+function bodyPlace(){const now=performance.now();if(now-BD.posT<400)return;BD.posT=now;const el=$('body'),t=$('tele').getBoundingClientRect();el.style.top=Math.round(t.bottom+8)+'px';el.style.left=Math.round(t.left)+'px';}
+function bodyDraw(){
+  const cv=$('bodyc'),B=BD.B,v=BD.vid,lm=BD.lm,W=cv.width,H=Math.round(W/BD.asp);if(cv.height!==H)cv.height=H;
+  const g=BD.g||(BD.g=cv.getContext('2d'));bodyPlace();
+  g.save();g.translate(W,0);g.scale(-1,1);
+  if(v&&v.readyState>=2){try{g.drawImage(v,0,0,W,H);}catch(e){}g.fillStyle='rgba(8,20,40,.28)';g.fillRect(0,0,W,H);}else{g.fillStyle='#16263c';g.fillRect(0,0,W,H);}
+  if(B.cal){g.strokeStyle='rgba(120,230,255,.85)';g.lineWidth=2;g.setLineDash([8,7]);g.beginPath();g.moveTo(0,B.cal.sy*H);g.lineTo(W,B.cal.sy*H);g.stroke();g.setLineDash([]);}
+  if(lm&&B.m){const on=B.cal&&B.eng===2;g.lineCap='round';g.lineWidth=5;g.strokeStyle=on?'#ffa41c':'#fff';
+    for(const[a,b]of BODY_LINES){const p=lm[a],q=lm[b];if(!p||!q)continue;g.beginPath();g.moveTo(p.x*W,p.y*H);g.lineTo(q.x*W,q.y*H);g.stroke();}
+    g.fillStyle='#fff';for(const i of[11,12,13,14,15,16,23,24]){const p=lm[i];if(!p)continue;g.beginPath();g.arc(p.x*W,p.y*H,5,0,6.3);g.fill();}}
+  g.restore();
+  const big=!B.cal;if(big!==BD.big){BD.big=big;$('body').classList.toggle('big',big);}
+  const act=BD.busy?'':B.cal?(B.act||(B.m?'':'？')):'校正';if(act!==BD.act){BD.act=act;$('bodya').textContent=act;}
+  if(!BD.busy)bodyMsg(B.msg);
+  $('bodyp').firstElementChild.style.width=Math.round(B.prog*100)+'%';$('bodyp').style.opacity=B.prog>0&&B.prog<1?1:0;}
+// 畫面下方那一行提示：體感開著時換成體感的說法；回 null＝照原本的
+function bodyHint(d,R){
+  if(BD.busy&&!BD.on)return ['體感：開鏡頭、載入追蹤模型中…',''];
+  if(!BD.on)return null;const B=BD.B;
+  if(!B.cal)return ['體感：面對鏡頭，<b>雙手往兩邊打平</b>站好別動（看左邊的小畫面）',''];
+  if(d.st==='crash'||d.st==='down')return null;
+  if(S.auto)return [(S.auto==='demo'?'自動示範中':'自動返航中')+'：手可以放下休息；<b>先放下、再打平雙手</b>＝換你飛',''];
+  if(d.st==='idle')return [(R.done?'自由飛行：':'')+'<b>雙手舉高</b>＝起飛'+(R.i===0&&!R.done?'，然後飛向橘色的 1 號光圈':''),''];
+  if(d.st==='land')return B.eng===2?null:['自動降落中：手可以放著（<b>雙手打平</b>半秒＝接手）',''];
+  if(B.eng!==2)return ['懸停中：<b>雙手打平</b>半秒＝接手操控','warn'];
+  if(R.i>=GATES.length&&!R.done)return ['回停機坪降落：飛到上方後雙手放下，落地會自己停槳（'+Math.hypot(d.x,d.z).toFixed(0)+' m）','ok'];
+  return null;}
+if(!bodyCan()){$('btnBody').style.display='none';$('bodyNo').style.display='block';}
+$('btnBody').addEventListener('click',e=>{e.preventDefault();onKey('KeyV');e.currentTarget.blur();});
+window.addEventListener('pagehide',()=>{if(BD.stream)BD.stream.getTracks().forEach(t=>t.stop());});
+
 // ================= 70 主程式：一局遊戲、按鍵、鏡頭、提示、主迴圈 =================
 const S=makeGame();
 let started=false,helpOn=false,finOn=false,camMode=0,gim=0,assist=false,tNow=0,hitN=0,fenceT=-9,ceilT=-9;
@@ -1188,6 +1394,7 @@ function handleEvents(){
 function onKey(code){
   if(code==='KeyN'){setSound(!sndOn);if(started)toast(sndOn?'聲音：開':'聲音：關','',1);return;}
   if(code==='KeyU'){wsPick();return;}                       // 連接 DJI 遙控器（網頁直接讀；要由按鍵或按鈕觸發）
+  if(code==='KeyV'){if(!started)begin(false);if(helpOn)showHelp(false);toggleBody();return;}   // 鏡頭體感開關（開始畫面按了就直接進遊戲，在停機坪上校正）
   if(!started){if(code==='Enter'||code==='Space'||code==='KeyT')begin(false);else if(code==='KeyP')begin(true);return;}
   if(helpOn){if(['KeyH','Escape','Enter','Space'].includes(code))showHelp(false);return;}
   if(finOn){if(code==='Enter'){command(S,'reset');return;}if(code==='Escape'){hideFin();return;}}
@@ -1247,7 +1454,9 @@ function camIntro(t){const a=t*0.22+0.7,r=0.6;cam.position.set(Math.cos(a)*r,HOM
 function updateHint(d,R){
   if(!started){hint('','');return;}
   const K=k=>'<span class="k">'+k+'</span>',rc=rcLive(),TO=rc?'左桿往上推（或按 '+K('T')+'）起飛':'按 '+K('T')+' 起飛';
+  const bh=bodyHint(d,R);
   if(d.st==='crash'||d.st==='down')hint('摔機了，馬上重來…','warn');
+  else if(bh)hint(bh[0],bh[1]);
   else if(S.auto==='demo')hint('自動示範中：動一下搖桿，或按 '+K('P')+' 就換你飛','');
   else if(S.auto==='rth')hint('自動返航中：'+(rc&&RC.kl>=0?'短按返航鍵、':'')+'動一下搖桿，或按 '+K('G')+' 取消','');
   else if(R.done)hint(d.st==='idle'?'自由飛行：'+TO+'，按 '+K('R')+' 重新計時':'自由飛行：按 '+K('R')+' 重新計時','');
@@ -1301,7 +1510,7 @@ function rcStep(dt){
 // ---- 主迴圈：物理固定每秒 120 步，畫面照螢幕的更新率 ----
 let last=performance.now(),acc=0,frames=0;
 function tick(dt){
-  tNow+=dt;readInput(dt);rcStep(dt);
+  tNow+=dt;bodyTick(dt);readInput(dt);rcStep(dt);
   if(started&&!helpOn){acc+=dt;let n=0;
     while(acc>=H_FIX&&n<24){stepGame(S,U,H_FIX);acc-=H_FIX;n++;if(S.events.length)handleEvents();}
     if(acc>H_FIX)acc=0;
@@ -1322,9 +1531,11 @@ function tick(dt){
 function frame(now){requestAnimationFrame(frame);const dt=clamp((now-last)/1000,0.001,0.1);last=now;tick(dt);}
 
 // ---- 測試用的掛勾（玩的時候用不到） ----
-window.__neo={S,U,RC,WS,wsPick,wsAuto,wsClose,command,onKey,tick,handleEvents,GATES,get state(){const d=S.d,R=S.R;return {st:d.st,x:+d.x.toFixed(2),y:+d.y.toFixed(2),z:+d.z.toFixed(2),psi:+d.psi.toFixed(3),
+window.__neo={S,U,RC,WS,wsPick,wsAuto,wsClose,command,onKey,tick,handleEvents,GATES,
+  BD,BK,bodyStart,bodyStop,bodyFeed,bodyFake(){bodyStop();BD.B=makeBody();BD.fake=true;BD.on=true;BD.pe=1;bodyUi(true);},   // 體感測試：不開鏡頭，骨架由外面餵 bodyFeed(lm,asp,dt)
+  get state(){const d=S.d,R=S.R;return {st:d.st,x:+d.x.toFixed(2),y:+d.y.toFixed(2),z:+d.z.toFixed(2),psi:+d.psi.toFixed(3),
     v:+Math.hypot(d.vx,d.vz).toFixed(2),vy:+d.vy.toFixed(2),mode:d.mode,batt:+d.batt.toFixed(3),gate:R.i,t:+R.t.toFixed(2),done:R.done,auto:S.auto,crashes:S.crashes,hits:hitN,
-    cam:camMode,gim,started,frames,tris:renderer.info.render.triangles,calls:renderer.info.render.calls,droneTris};},
+    cam:camMode,gim,started,frames,body:BD.on?{cal:!!BD.B.cal,eng:BD.B.eng,act:BD.B.act,msg:BD.B.msg}:null,tris:renderer.info.render.triangles,calls:renderer.info.render.calls,droneTris};},
   setCam(i){camMode=i;},setGim(v){gim=v;},chase:CH,
   // 不等畫面，直接把物理往前推 sec 秒（示範跑完整圈用）
   run(sec,inp){const n=Math.round(sec/H_FIX);for(let i=0;i<n;i++){stepGame(S,inp||ZERO,H_FIX);if(S.events.length)handleEvents();}return this.state;}};
