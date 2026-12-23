@@ -9,11 +9,16 @@ os.makedirs(os.path.dirname(OUT), exist_ok=True)
 tpl = open(os.path.join(HERE, "遊戲.html"), encoding="utf-8").read()
 data = open(os.path.join(HERE, "build", "模型.json"), encoding="utf-8").read().strip()
 assert "</" not in data
+# 校園地圖（校舍模型＋街道底圖）：兩張地圖放在同一頁，網址帶 ?map=school 才會用到
+sch = open(os.path.join(HERE, "build", "校園模型.json"), encoding="utf-8").read().strip()
+schmap = open(os.path.join(HERE, "build", "校園底圖.json"), encoding="utf-8").read().strip()
+assert "</" not in sch and "</" not in schmap and "/*__" not in data + sch + schmap
 files = sorted(glob.glob(os.path.join(HERE, "src", "*.js")), key=lambda p: unicodedata.normalize("NFC", os.path.basename(p)))
 code = "\n".join(open(f, encoding="utf-8").read() for f in files)
 assert "</script" not in code.lower()
-assert "/*__DATA__*/null" in tpl and "/*__CODE__*/" in tpl
-html = tpl.replace("/*__DATA__*/null", data).replace("/*__CODE__*/", code)
+assert "/*__DATA__*/null" in tpl and "/*__CODE__*/" in tpl and "/*__SCHOOL__*/null" in tpl and "/*__SCHOOLMAP__*/null" in tpl
+assert "/*__" not in code
+html = tpl.replace("/*__SCHOOL__*/null", sch).replace("/*__SCHOOLMAP__*/null", schmap).replace("/*__DATA__*/null", data).replace("/*__CODE__*/", code)
 open(OUT, "w", encoding="utf-8").write(html)
 # three.js（r170，MIT 授權）放在 成品/ 旁邊；輸出到別的資料夾時跟著複製一份。頁面先讀同資料夾的，讀不到才連 CDN
 T = os.path.join(HERE, "成品", "three.module.min.js")

@@ -15,6 +15,8 @@
 
 起飛、照順序穿過 10 個光圈、回停機坪降落，會計時；也可以自由飛。
 
+- **兩張地圖**：開始畫面的「地圖」可以選「公園」（虛構的）或「內湖國小校園」；校園也可以直接開 https://weiduck.github.io/neo-2-simulator/?map=school （見下面「校園地圖」）。
+
 - **電腦**：WASD 升降和轉向，方向鍵前後左右，T 起降，空白鍵煞車，G 自動返航，1／2／3 換檔，C 換視角，Q／E 鏡頭俯仰，P 自動示範，R 重來，N 聲音，H 看全部按鍵。
 - **手機**：用畫面上的兩個搖桿。
 - **手把**：瀏覽器認得的手把可以直接用。
@@ -36,7 +38,8 @@ neo-2-simulator/
     ├── src/             遊戲程式（分十個檔）
     ├── 遊戲.html        頁面樣板
     ├── build/模型.json  從 .blend 匯出的遊戲用模型
-    ├── 匯出模型.py、打包.py、測試_飛行.mjs、測試_遙控器.mjs、測試_體感.mjs
+    ├── build/校園模型.json、校園底圖.json   校園地圖用的校舍模型和街道底圖
+    ├── 匯出模型.py、打包.py、測試_飛行.mjs、測試_校園.mjs、測試_遙控器.mjs、測試_體感.mjs
     └── 截圖/            實測截圖
 ```
 
@@ -96,6 +99,7 @@ blender -b DJI_Neo_2.blend -P blender/出預覽圖.py -- 預覽圖
 ```
 blender -b DJI_Neo_2.blend -P 網頁飛行/匯出模型.py -- 網頁飛行/build/模型.json
 node 網頁飛行/測試_飛行.mjs
+node 網頁飛行/測試_校園.mjs
 python3 網頁飛行/打包.py
 ```
 
@@ -115,6 +119,22 @@ python3 -m http.server 8765 --bind 127.0.0.1
 **估的或遊戲設定**：平穩檔水平速度 3 m/s（官方沒列）、各檔傾角和轉向速度、加速和煞車手感、陣風、耗電隨速度的變化、返航高度 30 m、低電量返航的門檻算法、返航鍵長按 1 秒、限高 120 m、範圍半徑 190 m。公園場景和光圈路線是虛構的。
 
 **實測（2026-12-23）**：自動示範用普通檔 98.15 秒飛完 10 個光圈、0 擦撞；1280×720 約 60 fps。
+
+### 校園地圖
+
+![校園地圖：操場上的光圈和校舍](網頁飛行/截圖/20_校園_操場和光圈.jpg)
+
+第二張地圖是內湖國小的校園，模型來自另一個作品「[內湖國小 3D 校園導覽](https://weiduck.github.io/neihu-elementary-3d-tour/)」（[repo](https://github.com/weiduck/neihu-elementary-3d-tour)）。開始畫面選「內湖國小校園」，或網址後面加 `?map=school`。換地圖會重新載入頁面。
+
+> 校園地圖是個人做的非官方作品，不是內湖國小製作，也沒有經過學校審核。
+> 只有校舍外觀，沒有任何人的資料。樓高、樓層、顏色多半是推定，以現場為準。
+
+- **怎麼飛**：停機坪在操場中央，十個光圈繞校園一圈（操場 → 校門上空 → 東側校舍 → 孝悌樓屋頂 → 活動中心 → 回操場）。校舍、樹、圍牆、操場設施都撞得到，屋頂可以降落、再起飛。自動返航先升到 30 m 再飛回來（模型最高的屋頂不到 29 m）。
+- **資料**：`build/校園模型.json`（79 塊校舍和設施、66 棵樹）和 `build/校園底圖.json`（用 OpenStreetMap 資料畫的街道底圖）是從校園導覽那個專案複製過來的，兩個檔都會打包進同一個 `index.html`。
+- **碰撞**：直接拿校舍和樹的三角形算（29,306 個），無人機當成半徑 9 公分的球；飛太快時一步拆成幾小段檢查，不會穿牆。
+- **遊戲設定或推定的**：十個光圈的位置、停機坪放在操場中央、範圍半徑 150 m；地形當成平地；校園模型本身哪些是查得到的、哪些是推定的，看校園導覽的說明。
+- **實測（2026-12-23）**：`node 網頁飛行/測試_校園.mjs` 全過。自動示範普通檔 106.7 秒、運動檔 87.7 秒飛完 10 個光圈，0 擦撞；慢慢頂牆只會擦撞、全速撞牆會摔機，兩種都不會穿牆；從屋頂和五個角落返航都落回停機坪。在瀏覽器裡看過畫面、跑過一次自動示範。**沒測的**：手機、真人拿遙控器或用體感在校園裡飛。
+- **知道的小問題**：在光圈正下方按返航，垂直爬升時會擦到圈框（只會擦撞，不會摔）。
 
 ## 用真的遙控器飛
 
@@ -177,4 +197,6 @@ RC-N3 用 USB 接上電腦後，可以用它的搖桿飛遊戲裡的無人機。
   - https://www.notebookcheck.net/DJI-Neo-2-camera-drone-with-mini-display-review-what-the-Neo-1-should-have-been.1162224.0.html
   - https://www.engadget.com/cameras/dji-neo-2-review-the-best-budget-drone-is-now-even-better-120026045.html
 - 遙控器通訊格式：https://github.com/IvanYaky/DJI_RC-N1_SIMULATOR_FLY_DCL 、https://github.com/o-gs/dji-firmware-tools
+- 校園地圖的校舍模型：內湖國小 3D 校園導覽（非官方）https://github.com/weiduck/neihu-elementary-3d-tour ，各棟的來源和推定寫在那邊的說明。
+- 校園地圖的街道底圖和校地外框：© [OpenStreetMap](https://www.openstreetmap.org/copyright) 貢獻者，採 ODbL 授權；底圖是拿 OSM 的道路、公園、水面、建物資料自己畫的。
 - three.js r170（MIT 授權）：https://threejs.org/

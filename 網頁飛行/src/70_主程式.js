@@ -11,7 +11,7 @@ function showFin(){
   $('finM').textContent=MODES[m].name+'檔・擦撞 '+hitN+' 次・摔機 '+S.crashes+' 次';
   let msg;
   if(assist)msg='用了自動示範，這次不列入紀錄。換你飛飛看。';
-  else{const prev=BEST[m];if(!prev||t<prev){BEST[m]=Math.round(t*100)/100;store.set('neo2-best',BEST);msg=prev?'新紀錄！比原本快 '+(prev-t).toFixed(1)+' 秒':'第一筆紀錄！';}
+  else{const prev=BEST[m];if(!prev||t<prev){BEST[m]=Math.round(t*100)/100;store.set(BEST_KEY,BEST);msg=prev?'新紀錄！比原本快 '+(prev-t).toFixed(1)+' 秒':'第一筆紀錄！';}
     else msg='最佳 '+fmtT(prev)+'（這次慢 '+(t-prev).toFixed(1)+' 秒）';}
   $('finB').textContent=msg;$('btnAgain').textContent=assist?'換我飛':'再飛一次';show('fin',true);
   beep(660,.12,.12,'sine',0);beep(880,.12,.12,'sine',.13);beep(1320,.25,.12,'sine',.26);}
@@ -71,6 +71,11 @@ function onKey(code){
     case 'KeyH':showHelp(true);break;
   }
   if(S.events.length)handleEvents();}
+// ---- 選地圖：換地圖＝重新載入這一頁（網址帶 ?map=school 就是校園） ----
+{const u=k=>{const q=new URLSearchParams(location.search);if(k)q.set('map',k);else q.delete('map');const s=q.toString();return location.pathname+(s?'?'+s:'')+location.hash;};
+ $('mapPark').href=u('');$('mapSchool').href=u('school');$(IS_SCHOOL?'mapSchool':'mapPark').classList.add('on');
+ if(IS_SCHOOL){document.body.classList.add('school');document.title='Neo 2 校園試飛';$('ttl').textContent='Neo 2 校園試飛';
+   $('intro').textContent='起飛後照順序穿過 10 個光圈，再回操場中央的停機坪降落，看花多少時間。也可以不管光圈，在校園上空自由飛。';}}
 $('btnStart').addEventListener('click',()=>begin(false));
 $('btnDemo').addEventListener('click',()=>begin(true));
 $('btnAgain').addEventListener('click',()=>{command(S,'reset');handleEvents();});
@@ -81,6 +86,7 @@ $('btnRc').addEventListener('click',e=>{e.preventDefault();wsPick();e.currentTar
 // ---- 鏡頭 ----
 cam.rotation.order='YXZ';
 const CH={yaw:0,az:0,el:0.24,dist:1.2,de:1.2,idle:9},_l=new V3();
+const _cn={x:0,y:0,z:0};
 function setLens(fov,near){if(Math.abs(cam.fov-fov)>0.01||Math.abs(cam.near-near)>1e-4){cam.fov=fov;cam.near=near;cam.updateProjectionMatrix();}}
 // 追尾：跟在機尾後上方；拖曳可以繞著看，滾輪拉遠近；被東西擋住會自己拉近
 function camChase(d,dt){
@@ -90,9 +96,10 @@ function camChase(d,dt){
   if(!drag.on&&CH.idle>1.5&&(Math.hypot(d.vx,d.vz)>0.8||Math.abs(d.r)>0.3))CH.az-=CH.az*Math.min(1,dt*2.5);
   CH.az=wrapPi(CH.az);CH.yaw=wrapPi(CH.yaw+wrapPi(d.psi-CH.yaw)*Math.min(1,dt*7));
   const a=CH.yaw+CH.az,ce=Math.cos(CH.el),se=Math.sin(CH.el),ux=-Math.cos(a)*ce,uy=se,uz=Math.sin(a)*ce,tx=d.x,ty=d.y+0.03,tz=d.z;
-  let want=CH.dist;const N=7;
-  for(let i=1;i<=N;i++){const f=CH.dist*i/N;if(f<0.3)continue;const c=clearance(tx+ux*f,ty+uy*f,tz+uz*f);
-    if(c.d<0.05&&c.tag!=='光圈'){want=Math.max(0.3,CH.dist*(i-1)/N);break;}}
+  let want=CH.dist;const N=MESH?Math.max(7,Math.ceil(CH.dist/0.4)):7;
+  for(let i=1;i<=N;i++){const f=CH.dist*i/N;if(f<0.3)continue;const px=tx+ux*f,py=ty+uy*f,pz=tz+uz*f;let blocked;
+    if(MESH)blocked=meshHit(px,py,pz,0.22,_cn)>0;else{const c=clearance(px,py,pz);blocked=c.d<0.05&&c.tag!=='光圈';}
+    if(blocked){want=Math.max(0.3,CH.dist*(i-1)/N);break;}}
   CH.de+=(want-CH.de)*Math.min(1,dt*(want<CH.de?16:3));
   const cx=tx+ux*CH.de,cz=tz+uz*CH.de;let cy=ty+uy*CH.de,fl=terrain(cx,cz)+0.12;
   if(Math.hypot(cx-POND.x,cz-POND.z)<POND.R)fl=Math.max(fl,POND.water+0.12);if(cy<fl)cy=fl;
@@ -179,7 +186,7 @@ function tick(dt){
   if(!started)camIntro(tNow);else if(camMode===0)camChase(d,dt);else if(camMode===1)camFPV(d);else camPilot(d);
   drag.dx=drag.dy=drag.wheel=0;
   $('fpv').style.display=started&&camMode===1?'block':'none';
-  sun.target.position.set(Math.round(d.x),d.y,Math.round(d.z));sun.position.copy(sun.target.position).addScaledVector(SUN_DIR,120);sun.target.updateMatrixWorld();
+  if(!IS_SCHOOL){sun.target.position.set(Math.round(d.x),d.y,Math.round(d.z));sun.position.copy(sun.target.position).addScaledVector(SUN_DIR,120);sun.target.updateMatrixWorld();}
   sky.position.copy(cam.position);skyMat.uniforms.uTime.value=tNow;
   const fa=clamp((Math.hypot(d.x,d.z)-(WORLD_R-26))/20,0,1);fence.visible=fa>0.01;fence.material.opacity=fa*0.45;
   updateGates(R,tNow);updateBlob(d);
@@ -189,7 +196,7 @@ function tick(dt){
 function frame(now){requestAnimationFrame(frame);const dt=clamp((now-last)/1000,0.001,0.1);last=now;tick(dt);}
 
 // ---- 測試用的掛勾（玩的時候用不到） ----
-window.__neo={S,U,RC,WS,wsPick,wsAuto,wsClose,command,onKey,tick,handleEvents,GATES,
+window.__neo={MAP_ID,MESH,S,U,RC,WS,wsPick,wsAuto,wsClose,command,onKey,tick,handleEvents,GATES,
   BD,BK,bodyStart,bodyStop,bodyFeed,bodyFake(){bodyStop();BD.B=makeBody();BD.fake=true;BD.on=true;BD.pe=1;bodyUi(true);},   // 體感測試：不開鏡頭，骨架由外面餵 bodyFeed(lm,asp,dt)
   get state(){const d=S.d,R=S.R;return {st:d.st,x:+d.x.toFixed(2),y:+d.y.toFixed(2),z:+d.z.toFixed(2),psi:+d.psi.toFixed(3),
     v:+Math.hypot(d.vx,d.vz).toFixed(2),vy:+d.vy.toFixed(2),mode:d.mode,batt:+d.batt.toFixed(3),gate:R.i,t:+R.t.toFixed(2),done:R.done,auto:S.auto,crashes:S.crashes,hits:hitN,

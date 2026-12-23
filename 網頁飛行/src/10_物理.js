@@ -6,6 +6,87 @@ const clamp=(v,a,b)=>v<a?a:v>b?b:v,lerp=(a,b,t)=>a+(b-a)*t,smooth=t=>{t=clamp(t,
 const wrapPi=a=>{a=(a+Math.PI)%(2*Math.PI);if(a<0)a+=2*Math.PI;return a-Math.PI;};
 function rng32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
 
+// ---- 地圖：公園（預設）或校園。載入時決定，換地圖＝重新載入（網址加 ?map=school） ----
+// 校園資料來自另一個專案的校園導覽模型（只有校舍外觀）；瀏覽器用頁面裡內嵌的 SCH_D，node 測試用全域的 __NEO_SCHOOL
+const SCH=(()=>{let m='';try{if(typeof __NEO_MAP!=='undefined')m=__NEO_MAP;else if(typeof location!=='undefined')m=new URLSearchParams(location.search).get('map')||'';}catch(_){}
+  if(m!=='school')return null;return typeof __NEO_SCHOOL!=='undefined'?__NEO_SCHOOL:typeof SCH_D!=='undefined'?SCH_D:null;})();
+const IS_SCHOOL=!!SCH,MAP_ID=IS_SCHOOL?'school':'park';
+// 校園三角網：把模型的每個三角形（含 66 棵樹）都拿來當碰撞體，所以看到的校舍就是會撞到的校舍。
+// 座標平移成「操場中央＝原點」；地面（y＝0 的平面）不收，交給 terrain()。用 2 m 的格子當粗篩。
+const schU8=s=>{const t=atob(s),n=t.length,u=new Uint8Array(n);for(let i=0;i<n;i++)u[i]=t.charCodeAt(i);return u;};
+const schTag=p=>{const g=SCH.colls[p.g]||'';if(p.m.startsWith('樹'))return '樹';if(g.includes('活動中心'))return '活動中心';if(g.includes('操場'))return '操場設施';
+  if(g.includes('景觀'))return p.m==='紅磚'||p.m==='校名石牆'||p.m==='欄杆'?'圍牆':'校園設施';return '校舍';};
+const MESH=IS_SCHOOL?(()=>{
+  const ox=-SCH.pg.c[0],oz=SCH.pg.c[1],q=SCH.q,T=[],TT=[],tags=[],tagOf=n=>{let i=tags.indexOf(n);if(i<0){i=tags.length;tags.push(n);}return i;};
+  const add=(p,tag,f)=>{const a=new Uint16Array(schU8(p.pos).buffer),ib=schU8(p.idx).buffer,idx=p.i32?new Uint32Array(ib):new Uint16Array(ib),P=new Float32Array(p.n*3);
+    for(let i=0;i<p.n;i++){let x=p.o[0]+a[i*3]*q,y=p.o[1]+a[i*3+1]*q,z=p.o[2]+a[i*3+2]*q;
+      if(f){x*=f.s;y*=f.sy;z*=f.s;const X=x*f.c+z*f.sn,Z=-x*f.sn+z*f.c;x=X+f.x;z=Z+f.z;}
+      P[i*3]=x+ox;P[i*3+1]=y;P[i*3+2]=z+oz;}
+    for(let i=0;i+2<idx.length;i+=3){const a0=idx[i]*3,b0=idx[i+1]*3,c0=idx[i+2]*3;if(P[a0+1]<0.002&&P[b0+1]<0.002&&P[c0+1]<0.002)continue;
+      T.push(P[a0],P[a0+1],P[a0+2],P[b0],P[b0+1],P[b0+2],P[c0],P[c0+1],P[c0+2]);TT.push(tag);}};
+  for(const p of SCH.parts)add(p,tagOf(schTag(p)),null);
+  const by={};for(const t of SCH.trees)(by[t[0]]=by[t[0]]||[]).push(t);
+  for(const name in SCH.tmesh)for(const t of by[name]||[])for(const p of SCH.tmesh[name])add(p,tagOf('樹'),{x:t[1],z:-t[2],s:t[3],sy:t[4],c:Math.cos(t[5]),sn:Math.sin(t[5])});
+  const tri=new Float32Array(T),n=TT.length,tg=new Uint8Array(TT),ylo=new Float32Array(n),yhi=new Float32Array(n),c=2;
+  let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;for(let i=0;i<tri.length;i+=3){x0=Math.min(x0,tri[i]);x1=Math.max(x1,tri[i]);z0=Math.min(z0,tri[i+2]);z1=Math.max(z1,tri[i+2]);}
+  x0=Math.floor(x0)-1;z0=Math.floor(z0)-1;const nx=Math.ceil((x1+1-x0)/c),nz=Math.ceil((z1+1-z0)/c),start=new Int32Array(nx*nz+1),R=new Int32Array(n*4);
+  for(let t=0;t<n;t++){const o=t*9,ax=tri[o],bx=tri[o+3],cx=tri[o+6],az=tri[o+2],bz=tri[o+5],cz=tri[o+8];ylo[t]=Math.min(tri[o+1],tri[o+4],tri[o+7]);yhi[t]=Math.max(tri[o+1],tri[o+4],tri[o+7]);
+    const i0=Math.floor((Math.min(ax,bx,cx)-x0)/c),i1=Math.floor((Math.max(ax,bx,cx)-x0)/c),j0=Math.floor((Math.min(az,bz,cz)-z0)/c),j1=Math.floor((Math.max(az,bz,cz)-z0)/c);
+    R[t*4]=i0;R[t*4+1]=i1;R[t*4+2]=j0;R[t*4+3]=j1;for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++)start[j*nx+i+1]++;}
+  for(let k=0;k<nx*nz;k++)start[k+1]+=start[k];
+  const list=new Int32Array(start[nx*nz]),fill=start.slice(0,nx*nz);
+  for(let t=0;t<n;t++)for(let j=R[t*4+2];j<=R[t*4+3];j++)for(let i=R[t*4];i<=R[t*4+1];i++)list[fill[j*nx+i]++]=t;
+  return {ox,oz,tri,tg,tags,n,ylo,yhi,c,x0,z0,nx,nz,start,list,stamp:new Int32Array(n),q:0,tag:''};})():null;
+// 點到三角形最近的點（寫進 CP_）
+const CP_={x:0,y:0,z:0};
+function triClosest(T,o,px,py,pz){
+  const ax=T[o],ay=T[o+1],az=T[o+2],bx=T[o+3],by=T[o+4],bz=T[o+5],cx=T[o+6],cy=T[o+7],cz=T[o+8];
+  const abx=bx-ax,aby=by-ay,abz=bz-az,acx=cx-ax,acy=cy-ay,acz=cz-az,apx=px-ax,apy=py-ay,apz=pz-az;
+  const d1=abx*apx+aby*apy+abz*apz,d2=acx*apx+acy*apy+acz*apz;
+  if(d1<=0&&d2<=0){CP_.x=ax;CP_.y=ay;CP_.z=az;return;}
+  const bpx=px-bx,bpy=py-by,bpz=pz-bz,d3=abx*bpx+aby*bpy+abz*bpz,d4=acx*bpx+acy*bpy+acz*bpz;
+  if(d3>=0&&d4<=d3){CP_.x=bx;CP_.y=by;CP_.z=bz;return;}
+  const vc=d1*d4-d3*d2;
+  if(vc<=0&&d1>=0&&d3<=0){const v=d1/((d1-d3)||1);CP_.x=ax+abx*v;CP_.y=ay+aby*v;CP_.z=az+abz*v;return;}
+  const cpx=px-cx,cpy=py-cy,cpz=pz-cz,d5=abx*cpx+aby*cpy+abz*cpz,d6=acx*cpx+acy*cpy+acz*cpz;
+  if(d6>=0&&d5<=d6){CP_.x=cx;CP_.y=cy;CP_.z=cz;return;}
+  const vb=d5*d2-d1*d6;
+  if(vb<=0&&d2>=0&&d6<=0){const w=d2/((d2-d6)||1);CP_.x=ax+acx*w;CP_.y=ay+acy*w;CP_.z=az+acz*w;return;}
+  const va=d3*d6-d5*d4;
+  if(va<=0&&d4-d3>=0&&d5-d6>=0){const w=(d4-d3)/(((d4-d3)+(d5-d6))||1);CP_.x=bx+(cx-bx)*w;CP_.y=by+(cy-by)*w;CP_.z=bz+(cz-bz)*w;return;}
+  const sm=va+vb+vc;if(!(Math.abs(sm)>1e-12)){CP_.x=ax;CP_.y=ay;CP_.z=az;return;}
+  const v=vb/sm,w=vc/sm;CP_.x=ax+abx*v+acx*w;CP_.y=ay+aby*v+acy*w;CP_.z=az+abz*v+acz*w;}
+// 球（圓心 cx,cy,cz、半徑 r）碰到三角網多深：回傳最深的穿入量，法線寫進 out，碰到什麼寫在 MESH.tag
+function meshHit(cx,cy,cz,r,out){
+  const M=MESH,T=M.tri,i0=Math.max(0,Math.floor((cx-r-M.x0)/M.c)),i1=Math.min(M.nx-1,Math.floor((cx+r-M.x0)/M.c)),j0=Math.max(0,Math.floor((cz-r-M.z0)/M.c)),j1=Math.min(M.nz-1,Math.floor((cz+r-M.z0)/M.c));
+  let best=0,bt=-1,bx=0,by=1,bz=0;const st=++M.q,r2=r*r;
+  for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const c=j*M.nx+i;
+    for(let k=M.start[c],e=M.start[c+1];k<e;k++){const t=M.list[k];if(M.stamp[t]===st)continue;M.stamp[t]=st;if(cy+r<M.ylo[t]||cy-r>M.yhi[t])continue;
+      triClosest(T,t*9,cx,cy,cz);const dx=cx-CP_.x,dy=cy-CP_.y,dz=cz-CP_.z,d2=dx*dx+dy*dy+dz*dz;if(d2>=r2)continue;
+      const dd=Math.sqrt(d2),pen=r-dd;if(pen<=best)continue;best=pen;bt=t;
+      if(dd>1e-6){bx=dx/dd;by=dy/dd;bz=dz/dd;}
+      else{const o=t*9,ux=T[o+3]-T[o],uy=T[o+4]-T[o+1],uz=T[o+5]-T[o+2],vx=T[o+6]-T[o],vy=T[o+7]-T[o+1],vz=T[o+8]-T[o+2];let nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;const l=Math.hypot(nx,ny,nz)||1;if(ny<0){nx=-nx;ny=-ny;nz=-nz;}bx=nx/l;by=ny/l;bz=nz/l;}}}
+  if(bt<0)return 0;out.x=bx;out.y=by;out.z=bz;M.tag=M.tags[M.tg[bt]];return best;}
+// 某一點離三角網多遠（只找 rmax 以內；找不到回傳 rmax）
+function meshDist(px,py,pz,rmax){
+  const M=MESH,T=M.tri,i0=Math.max(0,Math.floor((px-rmax-M.x0)/M.c)),i1=Math.min(M.nx-1,Math.floor((px+rmax-M.x0)/M.c)),j0=Math.max(0,Math.floor((pz-rmax-M.z0)/M.c)),j1=Math.min(M.nz-1,Math.floor((pz+rmax-M.z0)/M.c));
+  let b2=rmax*rmax,bt=-1;const st=++M.q;
+  for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const c=j*M.nx+i;
+    for(let k=M.start[c],e=M.start[c+1];k<e;k++){const t=M.list[k];if(M.stamp[t]===st)continue;M.stamp[t]=st;const lo=M.ylo[t]-py,hi=py-M.yhi[t];if(lo>0&&lo*lo>=b2||hi>0&&hi*hi>=b2)continue;
+      triClosest(T,t*9,px,py,pz);const dx=px-CP_.x,dy=py-CP_.y,dz=pz-CP_.z,d2=dx*dx+dy*dy+dz*dz;if(d2<b2){b2=d2;bt=t;}}}
+  if(bt>=0)M.tag=M.tags[M.tg[bt]];return bt<0?rmax:Math.sqrt(b2);}
+// (x,z) 正下方、不高於 ymax 的最高一個面（屋頂、看台、樹頂）；沒有就回傳 -1e9
+function meshTop(x,ymax,z){
+  const M=MESH,i=Math.floor((x-M.x0)/M.c),j=Math.floor((z-M.z0)/M.c);if(i<0||j<0||i>=M.nx||j>=M.nz)return -1e9;
+  const T=M.tri,c=j*M.nx+i;let best=-1e9;
+  for(let k=M.start[c],e=M.start[c+1];k<e;k++){const t=M.list[k];if(M.ylo[t]>ymax||M.yhi[t]<=best)continue;const o=t*9,ax=T[o],az=T[o+2],bx=T[o+3],bz=T[o+5],cx=T[o+6],cz=T[o+8];
+    const dn=(bz-cz)*(ax-cx)+(cx-bx)*(az-cz);if(Math.abs(dn)<1e-9)continue;
+    const u=((bz-cz)*(x-cx)+(cx-bx)*(z-cz))/dn,v=((cz-az)*(x-cx)+(ax-cx)*(z-cz))/dn,w=1-u-v;if(u<0||v<0||w<0)continue;
+    const y=u*T[o+1]+v*T[o+4]+w*T[o+7];if(y<=ymax&&y>best)best=y;}
+  return best;}
+// 腳下的面有多高：公園＝地形；校園＝地面或正下方的屋頂
+const floorAt=(x,y,z)=>MESH?Math.max(0,meshTop(x,y+0.3,z)):terrain(x,z);
+
 // ---- 官方規格（dji.com/tw/neo-2/specs，2026-12-23 查）----
 const SPEC={vh:{normal:8,sport:12},up:{cine:.5,normal:3,sport:5},dn:{cine:.5,normal:3,sport:3},flightMin:17,hoverMin:16.5,gimMin:-90,gimMax:70,gimRate:100,fovDiag:119.8};
 // ---- 飛行檔位：升降、水平速度照官方；平穩檔的水平速度、各檔傾角和反應快慢是估的 ----
@@ -16,9 +97,9 @@ const MODES={
 const MODE_ORDER=['cine','normal','sport'];
 
 // ---- 世界 ----
-const WORLD_R=190,CEIL=120,PAD_R=0.75,DR=0.09,DH=0.041;          // 飛行範圍、限高、停機坪半徑、無人機碰撞半徑與機身高
+const WORLD_R=IS_SCHOOL?150:190,CEIL=120,PAD_R=0.75,DR=0.09,DH=0.041;          // 飛行範圍、限高、停機坪半徑、無人機碰撞半徑與機身高
 const CRASH_V=6.5,CRASH_VY=4.5,RTH_ALT=30;
-const POND={x:84,z:-34,R:18,depth:3.6,water:-2.6};
+const POND=IS_SCHOOL?{x:0,z:0,R:0,depth:0,water:-99}:{x:84,z:-34,R:18,depth:3.6,water:-2.6};     // 校園沒有池塘：半徑 0，所有池水判定自然不成立
 const HILL={x:96,z:-118,h:13,s:26};
 const FIELD={x:-78,z:-28,hx:14,hz:22};
 const PAV={x:16,z:-104,yaw:20*DEG};
@@ -39,15 +120,18 @@ function baseH(x,z){
   return h;}
 // 地形格網：畫面和物理用同一組三角形，所以落地的高度和看到的地面一致
 const TG={n:176,c:4};TG.half=TG.n*TG.c/2;TG.h=new Float32Array((TG.n+1)*(TG.n+1));
-for(let j=0;j<=TG.n;j++)for(let i=0;i<=TG.n;i++)TG.h[j*(TG.n+1)+i]=baseH(i*TG.c-TG.half,j*TG.c-TG.half);
+if(!IS_SCHOOL)for(let j=0;j<=TG.n;j++)for(let i=0;i<=TG.n;i++)TG.h[j*(TG.n+1)+i]=baseH(i*TG.c-TG.half,j*TG.c-TG.half);
 function terrain(x,z){
+  if(IS_SCHOOL)return 0;                              // 校園當平地（模型本來就沒做地形起伏）
   const fx=clamp((x+TG.half)/TG.c,0,TG.n-1e-6),fz=clamp((z+TG.half)/TG.c,0,TG.n-1e-6),i=fx|0,j=fz|0,u=fx-i,v=fz-j,n1=TG.n+1;
   const h00=TG.h[j*n1+i],h10=TG.h[j*n1+i+1],h01=TG.h[(j+1)*n1+i],h11=TG.h[(j+1)*n1+i+1];
   return u+v<1?h00+(h10-h00)*u+(h01-h00)*v:h11+(h01-h11)*(1-u)+(h10-h11)*(1-v);}
-const HOME_Y=terrain(0,0);
+const HOME_Y=IS_SCHOOL?Math.max(0,meshTop(0,2,0)):terrain(0,0);
 
 // ---- 光圈：照順序穿過。x、z、離地高、航向（度）、半徑、進場距離、出場距離、絕對高度（有寫就用） ----
-const GDEF=[
+const GDEF=IS_SCHOOL?[
+  [12,-2,2.2,0,1.3,6,5],[34,-12,3,100,1.3,6,5],[-6,-23,4,180,1.3,7,6],[-30,-2,12,265,1.4,7,6],[-22,44,15,330,1.5,7,6],
+  [64,4,18,95,1.5,7,6],[58,-52,22,130,1.5,7,6],[8,-60,26,180,1.5,7,6],[-62,-50,26,270,1.5,7,6],[-44,-10,12,320,1.4,7,5]]:[
   [24,-3,2.2,8,1.25,6,5],[50,-14,4,24,1.25,6,5],[POND.x,POND.z,0,30,1.0,6,5,-1.25],[121,-84,6,88,1.3,6,5],[109,-131,7,135,1.4,6,5],
   [60,-134,9,180,1.4,6,5],[PAV.x,PAV.z,1.77,200,1.1,8,7],[-29,-84.5,3,206.6,1.3,6,12],[-78,-8,1.25,270,1.05,10,5],[-46,14,6,345,1.3,6,5]];
 const GATES=GDEF.map((g,i)=>{const psi=g[3]*DEG;return {n:i+1,x:g[0],z:g[1],y:g[7]!==undefined?g[7]:terrain(g[0],g[1])+g[2],psi,nx:Math.cos(psi),ny:0,nz:-Math.sin(psi),R:g[4],tube:0.07,pre:g[5],post:g[6]};});
@@ -69,7 +153,7 @@ function catmull(P,step){
 const PATH=(()=>{
   const cp=[{x:0,y:HOME_Y+1.2,z:0}],gcp=[];
   for(const g of GATES){cp.push({x:g.x-g.nx*g.pre,y:g.y,z:g.z-g.nz*g.pre});gcp.push(cp.length);cp.push({x:g.x,y:g.y,z:g.z});cp.push({x:g.x+g.nx*g.post,y:g.y,z:g.z+g.nz*g.post});}
-  cp.push({x:-9,y:HOME_Y+3,z:9.5});cp.push({x:0,y:HOME_Y+1.2,z:0});
+  cp.push(IS_SCHOOL?{x:-11,y:HOME_Y+3,z:5}:{x:-9,y:HOME_Y+3,z:9.5});cp.push({x:0,y:HOME_Y+1.2,z:0});
   const p=catmull(cp,0.5);let s=0;
   for(let i=0;i<p.length;i++){if(i)s+=Math.hypot(p[i].x-p[i-1].x,p[i].y-p[i-1].y,p[i].z-p[i-1].z);p[i].s=s;}
   for(let i=0;i<p.length;i++){const a=p[Math.max(0,i-2)],b=p[i],c=p[Math.min(p.length-1,i+2)];
@@ -97,6 +181,7 @@ const addSph=(x,y,z,r,tag)=>{const o={t:'s',x,y,z,r,tag,br:r};COL.push(o);return
 const boxPt=(b,lx,lz)=>({x:b.x+lx*b.c+lz*b.s,z:b.z-lx*b.s+lz*b.c});
 (function buildWorld(){
   for(const g of GATES)COL.push({t:'r',x:g.x,y:g.y,z:g.z,nx:g.nx,ny:g.ny,nz:g.nz,R:g.R,tube:g.tube,tag:'光圈',br:g.R+g.tube});
+  if(IS_SCHOOL){PILOT.y=HOME_Y;addCyl(PILOT.x,PILOT.z,PILOT.y,PILOT.y+1.72,0.26,'飛手');return;}      // 校園：其他東西都在三角網裡
   // 橋：橋面、兩側欄杆、四根橋墩
   {const B=BRIDGE,o={x:B.x,z:B.z,c:Math.cos(B.yaw),s:Math.sin(B.yaw)};
    addBox(B.x,B.z,B.y0,B.y1,B.hl,B.hw,B.yaw,'橋');
@@ -170,6 +255,7 @@ function clearance(px,py,pz){
     else if(c.t==='b'){const lx=dx*c.c-dz*c.s,lz=dx*c.s+dz*c.c;d=Math.hypot(Math.max(0,Math.abs(lx)-c.hx),Math.max(0,Math.abs(lz)-c.hz),Math.max(0,c.y0-py,py-c.y1));}
     else{const qy=py-c.y,ax=dx*c.nx+qy*c.ny+dz*c.nz,rx=dx-ax*c.nx,ry=qy-ax*c.ny,rz=dz-ax*c.nz,rl=Math.hypot(rx,ry,rz)||1e-6,k=c.R/rl;d=Math.hypot(dx-rx*k,qy-ry*k,dz-rz*k)-c.tube;}
     if(d<best){best=d;tag=c.tag;}}
+  if(MESH){const m=meshDist(px,py,pz,Math.min(best,12));if(m<best){best=m;tag=MESH.tag;}}
   return {d:best,tag};}
 
 // ---- 無人機 ----
@@ -191,23 +277,35 @@ function collideDrone(d,h){
   for(let pass=0;pass<2;pass++){let any=false;
     for(const c of COL){const dx=d.x-c.x,dz=d.z-c.z,rr=c.br+DR+0.05;if(dx*dx+dz*dz>rr*rr)continue;
       const pen=hitTest(c,d.x,d.y,d.z,N_);if(pen<=0)continue;any=true;
-      d.x+=N_.x*pen;d.y+=N_.y*pen;d.z+=N_.z*pen;
-      const vn=d.vx*N_.x+d.vy*N_.y+d.vz*N_.z;
-      if(N_.y>0.7)d.onGround=true;
-      if(vn<0){const imp=-vn;
-        if(d.st==='crash'){if(N_.y>0.7){d.st='down';d.vx=d.vy=d.vz=0;return;}d.vx-=1.3*vn*N_.x;d.vy-=1.3*vn*N_.y;d.vz-=1.3*vn*N_.z;continue;}
-        if(imp>CRASH_V){d.vx-=1.25*vn*N_.x;d.vy-=1.25*vn*N_.y;d.vz-=1.25*vn*N_.z;crashDrone(d,'撞到'+c.tag);return;}
-        const e=N_.y>0.7?(imp>1.5?0.2:0):0.35;
-        d.vx-=(1+e)*vn*N_.x;d.vy-=(1+e)*vn*N_.y;d.vz-=(1+e)*vn*N_.z;
-        if(imp>0.6&&N_.y<0.7){d.hits++;d.ev='hit';d.why=c.tag;
-          const cp=Math.cos(d.psi),sp=Math.sin(d.psi),nf=N_.x*cp-N_.z*sp,nr=N_.x*sp+N_.z*cp;d.thd+=-nf*imp*1.6;d.phd+=-nr*imp*1.6;d.r+=(d.rnd()-0.5)*imp*0.8;}}}
+      if(bump(d,pen,c.tag))return;}
     if(!any)break;}
+  // 校園的三角網：無人機當一顆半徑 DR 的球（球底在 d.y）。一步飛超過半個機身就分段檢查，免得穿牆
+  if(MESH){
+    const mx=d.vx*h,my=d.vy*h,mz=d.vz*h,ns=Math.min(14,Math.ceil(Math.hypot(mx,my,mz)/(DR*0.6)));
+    for(let k=1;k<ns;k++){const f=k/ns-1,sx=d.x+mx*f,sy=d.y+my*f,sz=d.z+mz*f;if(meshHit(sx,sy+DR,sz,DR,N_)>0){d.x=sx;d.y=sy;d.z=sz;break;}}
+    for(let pass=0;pass<3;pass++){const pen=meshHit(d.x,d.y+DR,d.z,DR,N_);if(pen<=0)break;const top=N_.y>0.7;
+      if(top&&d.st!=='crash'&&-d.vy>CRASH_VY){d.y+=N_.y*pen;d.onGround=true;crashDrone(d,'重摔');d.st='down';d.vx=d.vy=d.vz=0;return;}
+      if(bump(d,pen,MESH.tag))return;
+      if(top){const f=Math.max(0,1-h*7);d.vx*=f;d.vz*=f;}}}
 }
+// 碰到東西之後：推出來、反彈或摔機。回傳 true＝這一步到此為止（摔了或停住了）
+function bump(d,pen,tag){
+  d.x+=N_.x*pen;d.y+=N_.y*pen;d.z+=N_.z*pen;
+  const vn=d.vx*N_.x+d.vy*N_.y+d.vz*N_.z;
+  if(N_.y>0.7)d.onGround=true;
+  if(vn<0){const imp=-vn;
+    if(d.st==='crash'){if(N_.y>0.7){d.st='down';d.vx=d.vy=d.vz=0;return true;}d.vx-=1.3*vn*N_.x;d.vy-=1.3*vn*N_.y;d.vz-=1.3*vn*N_.z;return false;}
+    if(imp>CRASH_V){d.vx-=1.25*vn*N_.x;d.vy-=1.25*vn*N_.y;d.vz-=1.25*vn*N_.z;crashDrone(d,'撞到'+tag);return true;}
+    const e=N_.y>0.7?(imp>1.5?0.2:0):0.35;
+    d.vx-=(1+e)*vn*N_.x;d.vy-=(1+e)*vn*N_.y;d.vz-=(1+e)*vn*N_.z;
+    if(imp>0.6&&N_.y<0.7){d.hits++;d.ev='hit';d.why=tag;
+      const cp=Math.cos(d.psi),sp=Math.sin(d.psi),nf=N_.x*cp-N_.z*sp,nr=N_.x*sp+N_.z*cp;d.thd+=-nf*imp*1.6;d.phd+=-nr*imp*1.6;d.r+=(d.rnd()-0.5)*imp*0.8;}}
+  return false;}
 const ZERO={lx:0,ly:0,rx:0,ry:0,brake:false};
 function startTakeoff(d){if(d.st==='idle'&&d.batt>0.03){d.st='spool';d.stT=0;d.ev='spool';}}
 function startLand(d){if(d.st==='fly'||d.st==='takeoff'){d.st='land';d.ev='landing';}}
 function stepDrone(d,inp,h){
-  d.ev=null;const M=MODES[d.mode];d.agl=d.y-terrain(d.x,d.z);
+  d.ev=null;const M=MODES[d.mode];d.agl=d.y-floorAt(d.x,d.y,d.z);
   if(d.st==='idle'||d.st==='down'){d.rpm+=(0-d.rpm)*Math.min(1,h*3);d.thr=0;d.vx=d.vy=d.vz=d.r=0;
     if(d.st==='idle'){d.th+=(0-d.th)*Math.min(1,h*8);d.ph+=(0-d.ph)*Math.min(1,h*8);d.thd=d.phd=0;}return;}
   if(d.st==='spool'){d.stT+=h;d.rpm+=(0.32-d.rpm)*Math.min(1,h*5);d.thr=0.3;if(d.stT>0.9){d.st='takeoff';d.tgtY=d.y+1.2;d.ev='takeoff';}return;}

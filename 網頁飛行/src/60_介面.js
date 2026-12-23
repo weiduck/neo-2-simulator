@@ -1,6 +1,6 @@
 // ================= 60 介面：搖桿、儀表、小地圖、指引、聲音、紀錄 =================
 const fmtT=t=>{const m=Math.floor(t/60),s=t-m*60;return String(m).padStart(2,'0')+':'+(s<10?'0':'')+s.toFixed(1);};
-const GATE_NAME=['草地','池塘前','橋下','山腳','山腰','山丘西側','涼亭','林蔭道','球門','回程'];
+const GATE_NAME=IS_SCHOOL?['操場中央','跑道東側','司令臺前','跑道西側','校門上空','東側校舍','校園東北角','孝悌樓屋頂','活動中心','回程']:['草地','池塘前','橋下','山腳','山腰','山丘西側','涼亭','林蔭道','球門','回程'];
 // ---- 搖桿輸入：鍵盤、螢幕上的兩個搖桿、手把、鏡頭體感、真的遙控器，合成同一組數值 ----
 const touch={l:{id:-1,x:0,y:0},r:{id:-1,x:0,y:0}},kb={lx:0,ly:0,rx:0,ry:0},U={lx:0,ly:0,rx:0,ry:0,brake:false};
 const held={brake:false,gimUp:false,gimDn:false};
@@ -53,7 +53,8 @@ function hint(msg,cls){const el=$('hint');if(el._m===msg+cls)return;el._m=msg+cl
 const store={mem:{},async get(k){try{if(window.mausbot&&mausbot.state){const v=await mausbot.state.get(k);if(v!=null)return v;}}catch(_){}
     try{const s=localStorage.getItem(k);if(s)return JSON.parse(s);}catch(_){}return this.mem[k];},
   async set(k,v){this.mem[k]=v;try{if(window.mausbot&&mausbot.state){await mausbot.state.set(k,v);return;}}catch(_){}try{localStorage.setItem(k,JSON.stringify(v));}catch(_){}}};
-let BEST={};store.get('neo2-best').then(v=>{if(v&&typeof v==='object')BEST=v;}).catch(()=>{});
+const BEST_KEY=IS_SCHOOL?'neo2-best-school':'neo2-best';
+let BEST={};store.get(BEST_KEY).then(v=>{if(v&&typeof v==='object')BEST=v;}).catch(()=>{});
 // ---- 聲音（預設關） ----
 let AC=null,sndOn=false,mot=null;
 function initAudio(){if(AC)return;try{AC=new (window.AudioContext||window.webkitAudioContext)();
@@ -68,10 +69,19 @@ function beep(f,dur=0.12,vol=0.12,type='sine',when=0){if(!sndOn||!AC)return;cons
   g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+0.01);g.gain.exponentialRampToValueAtTime(0.0001,t+dur);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+dur+0.02);}
 function thud(){if(!sndOn||!AC)return;const n=AC.sampleRate*0.25,b=AC.createBuffer(1,n,AC.sampleRate),a=b.getChannelData(0);for(let i=0;i<n;i++)a[i]=(Math.random()*2-1)*Math.pow(1-i/n,2.2);
   const s=AC.createBufferSource(),g=AC.createGain();g.gain.value=0.35;s.buffer=b;s.connect(g);g.connect(AC.destination);s.start();}
-// ---- 小地圖（上方是 -z，右邊是 +x；整個公園） ----
+// ---- 小地圖（上方是 -z，右邊是 +x；整張地圖） ----
 const mini=$('mini'),mctx=mini.getContext('2d'),MW=mini.width,MS=(MW/2-8)/WORLD_R,mx=x=>MW/2+x*MS,mz=z=>MW/2+z*MS;
 const miniBase=(()=>{const c=mkCanvas(MW,MW),g=c.getContext('2d');
-  g.fillStyle='rgba(16,44,30,.62)';g.beginPath();g.arc(MW/2,MW/2,MW/2-2,0,6.3);g.fill();g.save();g.beginPath();g.arc(MW/2,MW/2,MW/2-3,0,6.3);g.clip();
+  g.fillStyle=IS_SCHOOL?'rgba(28,36,48,.66)':'rgba(16,44,30,.62)';g.beginPath();g.arc(MW/2,MW/2,MW/2-2,0,6.3);g.fill();g.save();g.beginPath();g.arc(MW/2,MW/2,MW/2-3,0,6.3);g.clip();
+  if(IS_SCHOOL){
+    // 校園：校地外框、操場跑道、各棟外框、樹（資料是「東、北」平面座標，轉成遊戲座標再畫）
+    const poly=a=>{g.beginPath();a.forEach((q,i)=>{const x=mx(q[0]+MESH.ox),y=mz(MESH.oz-q[1]);i?g.lineTo(x,y):g.moveTo(x,y);});g.closePath();};
+    g.fillStyle='rgba(200,192,170,.34)';poly(SCH.campus);g.fill();g.strokeStyle='rgba(255,255,255,.5)';g.lineWidth=1.2;g.stroke();
+    {const q=SCH.pg,hs=q.hs*MS,st=r=>{g.beginPath();g.moveTo(-hs,-r);g.lineTo(hs,-r);g.arc(hs,0,r,-Math.PI/2,Math.PI/2);g.lineTo(-hs,r);g.arc(-hs,0,r,Math.PI/2,Math.PI*1.5);g.closePath();};
+     g.save();g.translate(mx(q.c[0]+MESH.ox),mz(MESH.oz-q.c[1]));g.rotate(-q.deg*DEG);g.fillStyle='rgba(196,96,66,.9)';st(q.ro*MS);g.fill();g.fillStyle='rgba(96,164,84,.95)';st(q.ri*MS);g.fill();g.restore();}
+    g.fillStyle='rgba(232,226,214,.92)';g.strokeStyle='rgba(40,50,64,.8)';g.lineWidth=1;for(const f of SCH.foot){poly(f);g.fill();g.stroke();}
+    g.fillStyle='rgba(70,140,70,.85)';for(const t of SCH.trees){g.beginPath();g.arc(mx(t[1]+MESH.ox),mz(MESH.oz-t[2]),Math.max(1.5,1.6*t[3]*MS),0,6.3);g.fill();}
+    g.restore();g.strokeStyle='rgba(140,230,255,.8)';g.lineWidth=2;g.setLineDash([5,5]);g.beginPath();g.arc(MW/2,MW/2,WORLD_R*MS,0,6.3);g.stroke();return c;}
   g.fillStyle='rgba(120,170,90,.20)';for(const t of TREES){g.beginPath();g.arc(mx(t.x),mz(t.z),Math.max(1.6,t.cr*MS),0,6.3);g.fill();}
   g.strokeStyle='rgba(225,210,170,.75)';g.lineWidth=2.4;g.lineJoin='round';for(const w of WALKS){g.beginPath();w.forEach((p,i)=>i?g.lineTo(mx(p[0]),mz(p[1])):g.moveTo(mx(p[0]),mz(p[1])));g.stroke();}
   g.fillStyle='#3f8fb0';g.beginPath();g.arc(mx(POND.x),mz(POND.z),(POND.R-3)*MS,0,6.3);g.fill();

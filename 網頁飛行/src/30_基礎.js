@@ -6,7 +6,7 @@ const THREE_CDN='https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.m
 let THREE;try{THREE=await import(QS.get('cdn')==='1'?THREE_CDN:'./three.module.min.js');}catch(_){THREE=await import(THREE_CDN);}
 const V3=THREE.Vector3,M4=THREE.Matrix4;
 const canvas=$('c');
-const renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance',preserveDrawingBuffer:QS.has('shot')});
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance',preserveDrawingBuffer:QS.has('shot'),logarithmicDepthBuffer:IS_SCHOOL});
 renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
 renderer.outputColorSpace=THREE.SRGBColorSpace;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.0;
@@ -24,6 +24,10 @@ scene.fog=new THREE.Fog(C_HOR,260,3800);
 const sun=new THREE.DirectionalLight(0xfff1d8,2.9);
 sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
 {const c=sun.shadow.camera;c.left=-38;c.right=38;c.top=38;c.bottom=-38;c.near=10;c.far=260;sun.shadow.bias=-0.0005;sun.shadow.normalBias=0.06;}
+// 校園地圖：陰影一次蓋住整個校園、固定不動（校舍很大，跟著飛機移動的小範圍陰影會看到影子突然冒出來）
+if(IS_SCHOOL){const c=sun.shadow.camera,n=Math.min(matchMedia('(pointer:coarse)').matches?2048:4096,renderer.capabilities.maxTextureSize);
+  c.left=-150;c.right=150;c.top=150;c.bottom=-150;c.near=120;c.far=600;sun.shadow.mapSize.set(n,n);sun.shadow.bias=-0.0007;sun.shadow.normalBias=0.07;
+  sun.target.position.set(10,0,-20);sun.position.copy(sun.target.position).addScaledVector(SUN_DIR,350);sun.target.updateMatrixWorld();}
 scene.add(sun,sun.target);
 scene.add(new THREE.HemisphereLight(0xc4dcff,0x4a6b3a,0.75));
 
