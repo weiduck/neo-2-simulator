@@ -69,13 +69,14 @@ function onKey(code){
     case 'KeyC':camMode=(camMode+1)%3;CH.az=0;toast('視角：'+CAM_NAME[camMode],'',1.2);break;
     case 'KeyX':gim=0;break;
     case 'KeyH':showHelp(true);break;
+    case 'KeyZ':tourToggle();break;                           // 校園導覽開關（只有校園地圖有）
   }
   if(S.events.length)handleEvents();}
 // ---- 選地圖：換地圖＝重新載入這一頁（網址帶 ?map=school 就是校園） ----
 {const u=k=>{const q=new URLSearchParams(location.search);if(k)q.set('map',k);else q.delete('map');const s=q.toString();return location.pathname+(s?'?'+s:'')+location.hash;};
  $('mapPark').href=u('');$('mapSchool').href=u('school');$(IS_SCHOOL?'mapSchool':'mapPark').classList.add('on');
  if(IS_SCHOOL){document.body.classList.add('school');document.title='Neo 2 校園試飛';$('ttl').textContent='Neo 2 校園試飛';
-   $('intro').textContent='起飛後照順序穿過 10 個光圈，再回操場中央的停機坪降落，看花多少時間。也可以不管光圈，在校園上空自由飛。';}}
+   $('intro').textContent='起飛後照順序穿過 10 個光圈，再回操場中央的停機坪降落，看花多少時間。也可以不管光圈，在校園上空自由飛：飛到哪一棟，左邊就會介紹那一棟（校園導覽，共 15 站）。';}}
 $('btnStart').addEventListener('click',()=>begin(false));
 $('btnDemo').addEventListener('click',()=>begin(true));
 $('btnAgain').addEventListener('click',()=>{command(S,'reset');handleEvents();});
@@ -180,6 +181,7 @@ function tick(dt){
     while(acc>=H_FIX&&n<24){stepGame(S,U,H_FIX);acc-=H_FIX;n++;if(S.events.length)handleEvents();}
     if(acc>H_FIX)acc=0;
     gim=clamp(gim+U.gim*60*dt,SPEC.gimMin,SPEC.gimMax);}
+  tourTick(S.d,dt,!helpOn);
   const d=S.d,R=S.R,si=S.auto&&S.inp?S.inp:U;SH.lx=si.lx;SH.ly=si.ly;SH.rx=si.rx;SH.ry=si.ry;
   drone.visible=!(started&&camMode===1);
   updateDrone(d,gim,dt);
@@ -191,16 +193,16 @@ function tick(dt){
   const fa=clamp((Math.hypot(d.x,d.z)-(WORLD_R-26))/20,0,1);fence.visible=fa>0.01;fence.material.opacity=fa*0.45;
   updateGates(R,tNow);updateBlob(d);
   renderer.render(scene,cam);frames++;
-  updateHint(d,R);updateHUD(S,gim,camMode,dt,tNow);updatePointer(S,started&&!finOn&&d.st!=='down'&&d.st!=='crash');
+  updateHint(d,R);updateHUD(S,gim,camMode,dt,tNow);updatePointer(S,started&&!finOn&&d.st!=='down'&&d.st!=='crash');tourLabels(started&&!finOn);
   motorSound(d.rpm,cam.position.distanceTo(drone.position),d.thr);}
 function frame(now){requestAnimationFrame(frame);const dt=clamp((now-last)/1000,0.001,0.1);last=now;tick(dt);}
 
 // ---- 測試用的掛勾（玩的時候用不到） ----
-window.__neo={MAP_ID,MESH,S,U,RC,WS,wsPick,wsAuto,wsClose,command,onKey,tick,handleEvents,GATES,
+window.__neo={MAP_ID,MESH,TOUR,TR,tourAt,S,U,RC,WS,wsPick,wsAuto,wsClose,command,onKey,tick,handleEvents,GATES,
   BD,BK,bodyStart,bodyStop,bodyFeed,bodyFake(){bodyStop();BD.B=makeBody();BD.fake=true;BD.on=true;BD.pe=1;bodyUi(true);},   // 體感測試：不開鏡頭，骨架由外面餵 bodyFeed(lm,asp,dt)
   get state(){const d=S.d,R=S.R;return {st:d.st,x:+d.x.toFixed(2),y:+d.y.toFixed(2),z:+d.z.toFixed(2),psi:+d.psi.toFixed(3),
     v:+Math.hypot(d.vx,d.vz).toFixed(2),vy:+d.vy.toFixed(2),mode:d.mode,batt:+d.batt.toFixed(3),gate:R.i,t:+R.t.toFixed(2),done:R.done,auto:S.auto,crashes:S.crashes,hits:hitN,
-    cam:camMode,gim,started,frames,body:BD.on?{cal:!!BD.B.cal,eng:BD.B.eng,act:BD.B.act,msg:BD.B.msg}:null,tris:renderer.info.render.triangles,calls:renderer.info.render.calls,droneTris};},
+    cam:camMode,gim,started,frames,tour:TOUR?{on:tourOn,cur:TR.cur<0?null:TOUR.stops[TR.cur].id,seen:TR.nSeen}:null,body:BD.on?{cal:!!BD.B.cal,eng:BD.B.eng,act:BD.B.act,msg:BD.B.msg}:null,tris:renderer.info.render.triangles,calls:renderer.info.render.calls,droneTris};},
   setCam(i){camMode=i;},setGim(v){gim=v;},chase:CH,
   // 不等畫面，直接把物理往前推 sec 秒（示範跑完整圈用）
   run(sec,inp){const n=Math.round(sec/H_FIX);for(let i=0;i<n;i++){stepGame(S,inp||ZERO,H_FIX);if(S.events.length)handleEvents();}return this.state;}};

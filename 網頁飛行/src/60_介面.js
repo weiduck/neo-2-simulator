@@ -94,6 +94,7 @@ function drawMini(S,t){
   g.font='700 13px -apple-system,Helvetica,Arial,sans-serif';g.textAlign='center';g.textBaseline='middle';
   GATES.forEach((q,i)=>{const x=mx(q.x),y=mz(q.z),nx=i===R.i;g.fillStyle=i<R.i?'rgba(170,230,170,.55)':nx?'#ffa41c':'#39d2ff';g.beginPath();g.arc(x,y,nx?7.5+1.5*Math.sin(t*6):5,0,6.3);g.fill();
     if(nx){g.fillStyle='#1a1205';g.fillText(String(q.n),x,y+0.5);}});
+  tourMini(g,t);
   g.fillStyle='#ff8a1f';g.beginPath();g.arc(mx(0),mz(0),6,0,6.3);g.fill();g.fillStyle='#fff';g.fillText('H',mx(0),mz(0)+0.5);
   g.save();g.translate(mx(d.x),mz(d.z));g.rotate(-d.psi);g.fillStyle='#fff';g.strokeStyle='#102030';g.lineWidth=2;g.beginPath();g.moveTo(11,0);g.lineTo(-7,-7);g.lineTo(-3,0);g.lineTo(-7,7);g.closePath();g.stroke();g.fill();g.restore();}
 // ---- 畫面上指向下一個目標的標記 ----

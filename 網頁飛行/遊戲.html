@@ -78,7 +78,18 @@ kbd{font:700 9px/1 ui-monospace,Menlo,monospace;background:rgba(255,255,255,.22)
 .btn.sub{background:rgba(255,255,255,.16)}
 .maps{margin:8px 0 2px;font-size:13px}.maps a{text-decoration:none;color:#fff;border-radius:9px;padding:7px 13px;font-weight:700;background:rgba(255,255,255,.13);border:1.5px solid transparent}
 .maps a.on{background:rgba(47,127,208,.55);border-color:#8fc4ff}
-.so{display:none}body.school .so{display:inline}body.school .po{display:none}
+.so{display:none}body.school .so{display:inline}body.school p.so{display:block}body.school .po{display:none}
+#bar #bTour{display:none}body.school #bar #bTour{display:flex}
+#tlabs{position:absolute;inset:0;overflow:hidden;display:none}
+#tlabs div{position:absolute;left:0;top:0;display:none;padding:2px 8px;border-radius:999px;background:rgba(10,24,40,.52);font-size:12px;font-weight:700;line-height:1.5;white-space:nowrap;will-change:transform}
+#tlabs div.seen::before{content:"✓ ";color:#9cf5a8}#tlabs div.cur{background:#e8651b}#tlabs div.cur::before{color:#fff}
+#tour{position:absolute;left:10px;top:160px;width:250px;max-width:calc(100% - 128px);padding:7px 11px 8px;font-size:12px;line-height:1.55;pointer-events:auto;overflow:hidden auto;cursor:pointer;display:none}
+#tour .th{display:flex;align-items:center;gap:6px}#tour .th b{font-size:15px;font-weight:800;white-space:nowrap}
+#tourB{border-radius:6px;padding:0 6px;font-size:10.5px;font-weight:700;text-shadow:none;white-space:nowrap;background:#2f7fd0}#tourB:empty{display:none}#tourB.a{background:#2f9e5c}#tourB.c{background:#8a7a5a}
+#tourC{margin-left:auto;font-style:normal;font-size:10.5px;opacity:.8;white-space:nowrap}
+#tourL p{margin:4px 0 0}#tourL small{display:block;margin-top:5px;font-size:10px;line-height:1.45;opacity:.7}
+#tour.alt #tourL,#tour.tiny #tourL{display:none}
+#tour.new{animation:tourNew 1.1s}@keyframes tourNew{0%{background:rgba(232,101,27,.92)}100%{background:rgba(10,24,40,.56)}}
 #osm{position:absolute;right:8px;bottom:2px;font-size:10px;opacity:.8;display:none;text-shadow:0 1px 2px rgba(6,20,40,.8);pointer-events:none}body.school #osm{display:block}
 .sticks{display:flex;gap:10px;margin:8px 0}
 .sticks div{flex:1;background:rgba(255,255,255,.08);border-radius:10px;padding:8px 10px;font-size:12.5px;line-height:1.8}
@@ -94,6 +105,8 @@ kbd{font:700 9px/1 ui-monospace,Menlo,monospace;background:rgba(255,255,255,.22)
   #mini{width:104px;height:104px}#bar{top:120px;width:104px;gap:3px}#bar button{font-size:10px;padding:0 4px;height:25px}#bar kbd{display:none}
   #race{left:10px;top:auto;bottom:140px;transform:none;font-size:12px;padding:5px 10px}
   #hint{bottom:172px;max-width:calc(100% - 20px);font-size:12px}
+  #tour{font-size:11.5px;padding:6px 9px 7px}#tour .th b{font-size:14px}#tlabs div{font-size:11px}
+  #tour:not(.alt) #tourL p:nth-child(n+2),#tour:not(.alt) #tourL small{display:none}#tour.alt:not(.tiny) #tourL{display:block}
   #btnTL{min-width:96px;font-size:15px;padding:0 10px}#btnTL kbd{display:none}
   .stick{width:104px;height:104px;bottom:14px}#sl{left:10px}#sr{right:10px}
   .card{padding:14px 15px}.card h1{font-size:20px}.card ul{font-size:12px}.sticks div{font-size:11.5px;padding:6px 8px}
@@ -104,6 +117,7 @@ kbd{font:700 9px/1 ui-monospace,Menlo,monospace;background:rgba(255,255,255,.22)
 <body>
 <canvas id="c" tabindex="0"></canvas>
 <div id="hud">
+  <div id="tlabs"></div>
   <div id="fpv"><i></i><i></i><i></i><i></i><u></u></div>
   <div id="tele" class="pn">
     <div class="r1"><span id="mode" class="badge normal">普通</span><span id="st">待命</span><span id="clock">00:00</span></div>
@@ -114,6 +128,7 @@ kbd{font:700 9px/1 ui-monospace,Menlo,monospace;background:rgba(255,255,255,.22)
     </div>
     <div class="r3">鏡頭 <b id="gim">0°</b>　視角 <b id="camn">追尾</b><b id="rcb" style="display:none">● 遙控器已連線</b></div>
   </div>
+  <div id="tour" class="pn"><div class="th"><b id="tourN">校園導覽</b><span id="tourB"></span><i id="tourC"></i></div><div id="tourL"></div></div>
   <div id="race" class="pn">光圈 <b id="gi">0</b>/10　<b id="rt">00:00.0</b><span id="best"></span></div>
   <canvas id="mini" width="300" height="300"></canvas>
   <div id="bar">
@@ -123,6 +138,7 @@ kbd{font:700 9px/1 ui-monospace,Menlo,monospace;background:rgba(255,255,255,.22)
     <button id="bDemo" data-k="KeyP">示範<kbd>P</kbd></button><button data-k="KeyR">重來<kbd>R</kbd></button>
     <button id="bSnd" data-k="KeyN">聲音<kbd>N</kbd></button><button data-k="KeyH">說明<kbd>H</kbd></button>
     <button id="bBody" data-k="KeyV" style="grid-column:1/-1">鏡頭體感<kbd>V</kbd></button>
+    <button id="bTour" data-k="KeyZ" style="grid-column:1/-1">校園導覽<kbd>Z</kbd></button>
   </div>
   <div id="ptr"><i></i><span></span></div>
   <div id="toast"></div>
@@ -156,7 +172,7 @@ kbd{font:700 9px/1 ui-monospace,Menlo,monospace;background:rgba(255,255,255,.22)
     <p id="wsNo" class="no" style="display:none">有 DJI RC-N3 遙控器？用 Chrome 或 Edge 電腦版開這一頁，就能接上它飛。</p>
     <div class="row"><button class="btn" id="btnStart">開始飛行</button><button class="btn sub" id="btnDemo">先看自動示範</button><button class="btn sub" id="btnBody">用鏡頭體感飛</button></div>
     <p id="bodyNo" class="no" style="display:none">鏡頭體感（用身體動作飛）在這個視窗開不了：請用瀏覽器直接開這一頁。</p>
-    <div class="ft">非官方的同好作品，和 DJI 沒有關係；DJI、Neo 是 DJI 的商標。照官方規格做的：機身尺寸、普通檔 8 m/s、運動檔 12 m/s、各檔升降速度、帶保護罩懸停約 16.5 分鐘、鏡頭俯仰 −90°～70°、第一人稱視野 119.8°。估的：平穩檔水平速度、傾角、加速和煞車手感、耗電隨速度的變化。公園、光圈、限高 120 m 和 190 m 範圍是遊戲設定。鏡頭體感的動作門檻也是估的。校園地圖是非官方的個人作品，和學校沒有關係：只有校舍外觀，樓高和顏色多為推定，地形當成平地；街道底圖 © OpenStreetMap 貢獻者。</div>
+    <div class="ft">非官方的同好作品，和 DJI 沒有關係；DJI、Neo 是 DJI 的商標。照官方規格做的：機身尺寸、普通檔 8 m/s、運動檔 12 m/s、各檔升降速度、帶保護罩懸停約 16.5 分鐘、鏡頭俯仰 −90°～70°、第一人稱視野 119.8°。估的：平穩檔水平速度、傾角、加速和煞車手感、耗電隨速度的變化。公園、光圈、限高 120 m 和 190 m 範圍是遊戲設定。鏡頭體感的動作門檻也是估的。校園地圖是非官方的個人作品，和學校沒有關係：只有校舍外觀，樓高和顏色多為推定，地形當成平地；街道底圖 © OpenStreetMap 貢獻者。校園導覽的介紹文字來自同一位作者的校園導覽網頁，部分樓名由熟悉校園的人提供，沒有經過學校確認；8 m、50 m 這兩個觸發距離是遊戲設定。</div>
   </div>
 </div>
 <div id="help" class="ov" style="display:none">
@@ -180,6 +196,7 @@ kbd{font:700 9px/1 ui-monospace,Menlo,monospace;background:rgba(255,255,255,.22)
     </ul>
     <p><b>光圈：</b>要從有箭頭的那一面穿過去。橘色是下一個，上面有一道光柱；畫面邊緣的箭頭會指方向。</p>
     <p><b>碰撞：</b>輕輕擦到會被保護罩彈開；速度超過大約 6.5 m/s 撞上去<span class="po">、或掉進池塘</span>就摔機，從上一個光圈重新開始。<span class="so">校園地圖的校舍、樹、圍牆都撞得到，屋頂可以降落。</span></p>
+    <p class="so"><b>校園導覽：</b>飛到哪一棟的上空或旁邊（大約 8 m 以內），左邊的卡片就會介紹那一棟；升到 50 m 以上是全校鳥瞰。一共 15 站，逛過的會打勾，小地圖上的小方塊就是各站。按 <span class="k">Z</span> 開關，點一下卡片可以收起來。介紹文字和<a href="https://weiduck.github.io/neihu-elementary-3d-tour/" target="_blank" rel="noopener" style="color:#9fd0ff">校園導覽網頁</a>（可以用走的逛）是同一份。</p>
     <p><b>降落：</b>按 <span class="k">T</span> 自動降落，或把左搖桿往下拉到底。機身正下方的黑影就是落點。</p>
   </div>
 </div>
@@ -194,7 +211,7 @@ kbd{font:700 9px/1 ui-monospace,Menlo,monospace;background:rgba(255,255,255,.22)
 <div id="load">載入中…</div>
 <script>
 const D=/*__DATA__*/null;
-const SCH_D=/*__SCHOOL__*/null,SCH_MAP=/*__SCHOOLMAP__*/null;
+const SCH_D=/*__SCHOOL__*/null,SCH_MAP=/*__SCHOOLMAP__*/null,TOUR_D=/*__TOUR__*/null;
 (async()=>{
 /*__CODE__*/
 })().catch(e=>{console.error(e);const l=document.getElementById('load');l.style.display='flex';l.innerHTML='載入失敗：'+String(e&&e.message||e).replace(/</g,'&lt;')+'<br><small>（找不到 three.js：請把 three.module.min.js 放在同一個資料夾，或確認能連到網路）</small>';});
