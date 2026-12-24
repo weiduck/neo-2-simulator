@@ -210,6 +210,11 @@ if(IS_SCHOOL){
    const far=new THREE.Mesh(new THREE.PlaneGeometry(14000,14000).rotateX(-Math.PI/2),fm);far.position.y=-0.3;scene.add(far);}
   // 校舍和景觀：一塊「集合 × 材質」一個網格
   for(const p of SCH.parts){const mat=SM[p.m],m=new THREE.Mesh(geomOf(p),mat);m.castShadow=!mat.transparent;m.receiveShadow=true;if(mat.transparent)m.renderOrder=2;grp.add(m);}
+  // 重複的零件（窗、欄杆、柱、太陽能板…）：網格只存一份，用實例畫；材質「碰撞」的面只給物理用，不畫
+  for(const I of SCH.inst||[]){const F=schInst(I),o=new THREE.Object3D();
+    for(const p of SCH.pmesh[I.p].parts){if(p.m==='碰撞')continue;const im=new THREE.InstancedMesh(geomOf(p),SM[p.m],I.n);
+      F.forEach((f,i)=>{o.position.set(f.x,f.y,f.z);o.rotation.set(0,f.a,0);o.scale.set(f.s,f.sy,f.sd);o.updateMatrix();im.setMatrixAt(i,o.matrix);});
+      im.instanceMatrix.needsUpdate=true;im.frustumCulled=false;im.castShadow=!(I.p.startsWith('窗')&&(p.m==='玻璃'||!p.m.includes('框')))&&I.p!=='教室牆';im.receiveShadow=true;grp.add(im);}}
   // 樹：同一種樹只存一份，用實例畫
   {const by={};for(const t of SCH.trees)(by[t[0]]=by[t[0]]||[]).push(t);const o=new THREE.Object3D();
    for(const [name,plist] of Object.entries(SCH.tmesh)){const list=by[name];if(!list)continue;

@@ -7,9 +7,9 @@ import {execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 const here=path.dirname(fileURLToPath(import.meta.url));
 const src=fs.readFileSync(path.join(here,'src/15_遙控器封包.js'),'utf8');
-const names='DJI_VID,RCN3_PID,dumlCrc8,dumlCrc16,dumlPack,dumlSplitter,dumlParse,RC_Q_STICK,RC_Q_KEYS,RC_CH,RC_MAP,rcRaw8,rcAxes,makeRcKeys,makeRcLink';
+const names='DJI_VID,RCN3_PID,dumlCrc8,dumlCrc16,dumlPack,dumlSplitter,dumlParse,RC_Q_STICK,RC_Q_BTNS,RC_CH,RC_MAP,rcRaw8,rcAxes,makeRcKeys,makeRcLink';
 const W=new Function(src+`\nreturn {${names}};`)();
-const {dumlCrc8,dumlCrc16,dumlPack,dumlSplitter,dumlParse,RC_Q_STICK,RC_Q_KEYS,rcRaw8,rcAxes,makeRcKeys,makeRcLink}=W;
+const {dumlCrc8,dumlCrc16,dumlPack,dumlSplitter,dumlParse,RC_Q_STICK,RC_Q_BTNS,rcRaw8,rcAxes,makeRcKeys,makeRcLink}=W;
 let fail=0;const ok=(c,m)=>{console.log((c?'  ✓ ':'  ✗ ')+m);if(!c)fail++;};
 const hex=a=>Array.from(a,b=>b.toString(16).padStart(2,'0')).join('');
 const unhex=s=>Uint8Array.from(s.replace(/\s+/g,'').match(/../g).map(h=>parseInt(h,16)));
@@ -17,7 +17,7 @@ const cat=(...a)=>{const n=a.reduce((s,x)=>s+x.length,0),o=new Uint8Array(n);let
 
 console.log('— 封包（對照值是 Python 版 遙控器/duml.py 算出來的） —');
 ok(hex(RC_Q_STICK)==='550d04330a06eb344006017424','讀搖桿的查詢和 Python 版一字不差：'+hex(RC_Q_STICK));
-ok(hex(RC_Q_KEYS)==='550d04330a06ec344006279c50','讀按鍵的查詢和 Python 版一字不差：'+hex(RC_Q_KEYS));
+ok(hex(RC_Q_BTNS)==='550d04330a06ec344006279c50','讀按鍵的查詢和 Python 版一字不差：'+hex(RC_Q_BTNS));
 const pl27=Uint8Array.from({length:27},(_,i)=>i);
 ok(hex(dumlPack(0x06,0x0a,0x34eb,0x80,0x06,0x01,pl27))==='5528040d060aeb34800601000102030405060708090a0b0c0d0e0f101112131415161718191acb37','帶 27 bytes 內容的封包和 Python 版一字不差');
 const real=unhex('55130403060a010020061ea60900005f01f743');           // 2026-12-23 從 RC-N3 聽到的真實封包
@@ -68,7 +68,7 @@ console.log('— 一條連線（把查詢和回覆接起來） —');
 {const stickReply=(raw,seq=0x34eb)=>{const p=new Uint8Array(27);raw.forEach((v,i)=>{p[2+3*i]=v&255;p[3+3*i]=v>>8;});return dumlPack(0x06,0x0a,seq,0x80,0x06,0x01,p);};
  const keyReply=b=>dumlPack(0x06,0x0a,0x34ec,0x80,0x06,0x27,b);
  const L=makeRcLink({keys:true,rth:-1});
- ok(hex(L.query)===hex(RC_Q_STICK)+hex(RC_Q_KEYS),'RC-N3：一次送「讀搖桿＋讀按鍵」兩個查詢');
+ ok(hex(L.query)===hex(RC_Q_STICK)+hex(RC_Q_BTNS),'RC-N3：一次送「讀搖桿＋讀按鍵」兩個查詢');
  ok(hex(makeRcLink({keys:false}).query)===hex(RC_Q_STICK),'其他 DJI 遙控器：只送「讀搖桿」');
  let t=10;const m0=L.msg(t);ok(m0.ok===false&&m0.ly===0,'還沒收到回覆：ok 是 false');
  const all=cat(stickReply([1024,1024,1684,1024,1024,1024,1024,1024]),keyReply(KEY0),real);

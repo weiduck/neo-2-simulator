@@ -8,11 +8,11 @@ const WS={can:false,st:'off',note:'',ui:'',port:null,reader:null,writer:null,lin
 // st：off＝沒連、opening＝正在開、on＝開著而且有回應、quiet＝開著但沒回應、lost＝本來連著後來不見了、err＝開不了
 try{WS.can=typeof navigator!=='undefined'&&!!navigator.serial&&typeof navigator.serial.requestPort==='function';}catch(_){}
 try{WS.fine=matchMedia('(hover:hover) and (pointer:fine)').matches;}catch(_){}
-const WS_KEY='neo2sim-rc-rth';                                 // 認到的返航鍵記在瀏覽器裡（本機橋接是記在 按鍵.json）
+const WS_SLOT='neo2sim-rc-rth';                                 // 認到的返航鍵記在瀏覽器裡（本機橋接是記在 按鍵.json）
 const WS_INTRO='有 DJI RC-N3 遙控器？USB 線接上電腦、遙控器開機，就能拿它飛。<b>先確認真的無人機是關機的</b>（推桿的訊號也會傳給真機）。只在 RC-N3 試過。';
 const wsNow=()=>performance.now()/1000;
-function wsLoadRth(){try{const v=parseInt(localStorage.getItem(WS_KEY),10);return v>=0&&v<512?v:-1;}catch(_){return -1;}}
-function wsSaveRth(v){try{if(v>=0)localStorage.setItem(WS_KEY,String(v));else localStorage.removeItem(WS_KEY);}catch(_){}}
+function wsLoadRth(){try{const v=parseInt(localStorage.getItem(WS_SLOT),10);return v>=0&&v<512?v:-1;}catch(_){return -1;}}
+function wsSaveRth(v){try{if(v>=0)localStorage.setItem(WS_SLOT,String(v));else localStorage.removeItem(WS_SLOT);}catch(_){}}
 function wsSay(msg,cls){WS.note=msg;if(msg&&document.body.classList.contains('play'))toast(msg.replace(/<[^>]+>/g,''),cls||'',4.5);}
 
 async function wsClose(st,fromRead){

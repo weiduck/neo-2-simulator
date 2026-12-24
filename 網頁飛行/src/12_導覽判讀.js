@@ -1,5 +1,5 @@
 // ================= 12 校園導覽判讀：無人機現在算在哪一站（不需要 three.js，node 也能跑） =================
-// 導覽點來自同一位作者的校園導覽網頁（另一個專案），和校園模型同一套座標：at＝[東, 北, 上]（公尺），r＝那一站大概的半徑；r＝0 的那一筆是「全校」。
+// 導覽點改自同一位作者的校園導覽網頁（另一個專案），和校園模型同一套座標：at＝[東, 北, 上]（公尺），r＝那一站大概的半徑；r＝0 的那一筆是「全校」。
 // 瀏覽器用頁面裡內嵌的 TOUR_D，node 測試用全域的 __NEO_TOUR。只有校園地圖有導覽。
 const TOUR=IS_SCHOOL?(()=>{
   const stops=typeof __NEO_TOUR!=='undefined'?__NEO_TOUR:typeof TOUR_D!=='undefined'?TOUR_D:null;if(!Array.isArray(stops)||!stops.length)return null;

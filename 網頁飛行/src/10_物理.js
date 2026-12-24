@@ -8,23 +8,35 @@ function rng32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>
 
 // ---- 地圖：公園（預設）或校園。載入時決定，換地圖＝重新載入（網址加 ?map=school） ----
 // 校園資料來自另一個專案的校園導覽模型（只有校舍外觀）；瀏覽器用頁面裡內嵌的 SCH_D，node 測試用全域的 __NEO_SCHOOL
-const SCH=(()=>{let m='';try{if(typeof __NEO_MAP!=='undefined')m=__NEO_MAP;else if(typeof location!=='undefined')m=new URLSearchParams(location.search).get('map')||'';}catch(_){}
-  if(m!=='school')return null;return typeof __NEO_SCHOOL!=='undefined'?__NEO_SCHOOL:typeof SCH_D!=='undefined'?SCH_D:null;})();
+// 選哪張地圖只在 mapPick 判斷：有全域變數 __NEO_MAP 就看它（node 測試、對話版），沒有才看網址。遊戲.html 解壓校舍資料前也是叫這一支
+function mapPick(){try{if(typeof __NEO_MAP!=='undefined')return __NEO_MAP;if(typeof location!=='undefined')return new URLSearchParams(location.search).get('map')||'';}catch(_){}return '';}
+const SCH=(()=>{if(mapPick()!=='school')return null;return typeof __NEO_SCHOOL!=='undefined'?__NEO_SCHOOL:typeof SCH_D!=='undefined'?SCH_D:null;})();
 const IS_SCHOOL=!!SCH,MAP_ID=IS_SCHOOL?'school':'park';
-// 校園三角網：把模型的每個三角形（含 66 棵樹）都拿來當碰撞體，所以看到的校舍就是會撞到的校舍。
+// 校園三角網：把模型的三角形（牆、樓板、屋頂、樹）拿來當碰撞體，所以看到的校舍就是會撞到的校舍。
+// 窗框、欄杆這類小零件不逐根算，用模型裡材質叫「碰撞」的面擋（零件表 pmesh 的 free＝1），那些面不畫出來。
+// 頂點等數字：node 測試讀到的是 base64 字串，網頁解壓後已經是 Uint8Array，schU8 兩種都收。
 // 座標平移成「操場中央＝原點」；地面（y＝0 的平面）不收，交給 terrain()。用 2 m 的格子當粗篩。
-const schU8=s=>{const t=atob(s),n=t.length,u=new Uint8Array(n);for(let i=0;i<n;i++)u[i]=t.charCodeAt(i);return u;};
-const schTag=p=>{const g=SCH.colls[p.g]||'';if(p.m.startsWith('樹'))return '樹';if(g.includes('忠勤樓'))return '忠勤樓';if(g.includes('操場'))return '操場設施';
-  if(g.includes('景觀'))return p.m==='紅磚'||p.m==='校名石牆'||p.m==='欄杆'?'圍牆':'校園設施';return '校舍';};
+const schU8=s=>{if(typeof s!=='string')return s;const t=atob(s),n=t.length,u=new Uint8Array(n);for(let i=0;i<n;i++)u[i]=t.charCodeAt(i);return u;};
+// 重複零件（窗、欄杆、柱）的擺法：位置、方向、三個方向的縮放（s＝沿牆、sd＝深度、sy＝高）
+const schInst=I=>{const a=new Uint16Array(schU8(I.t).buffer),q=SCH.q,o=I.o,R=[];for(let i=0;i<I.n;i++){const k=i*7;
+  R.push({x:o[0]+a[k]*q,y:o[1]+a[k+1]*q,z:o[2]+a[k+2]*q,a:a[k+3]*Math.PI/32768,s:a[k+4]/8192,sd:a[k+5]/8192,sy:a[k+6]/8192});}return R;};
+const schTag=p=>{const g=SCH.colls[p.g]||'';if(p.m.startsWith('樹')||p.r==='灌木')return '樹';if(g.includes('忠勤樓'))return '忠勤樓';if(g.includes('操場'))return '操場設施';
+  if(g.includes('景觀'))return p.m==='紅磚'||p.m==='校名石牆'||p.r==='欄杆'||p.r==='圍牆柱'?'圍牆':'校園設施';return '校舍';};
+// 警衛室和圍牆都是紅磚、併在同一塊網格裡：落在警衛室外框（放大 1.4 倍，含屋簷和窗）裡的三角形不算圍牆
+const guardBox=()=>{const f=SCH.foot[SCH.zone.indexOf('校門')];if(!f)return ()=>false;let cx=0,cy=0;for(const p of f){cx+=p[0]/f.length;cy+=p[1]/f.length;}
+  const g=f.map(p=>[cx+(p[0]-cx)*1.4,cy+(p[1]-cy)*1.4]);
+  return (e,n)=>{let r=false;for(let i=0,j=g.length-1;i<g.length;j=i++){const a=g[i],b=g[j];if((a[1]>n)!==(b[1]>n)&&e<a[0]+(n-a[1])*(b[0]-a[0])/(b[1]-a[1]))r=!r;}return r;};};
 const MESH=IS_SCHOOL?(()=>{
-  const ox=-SCH.pg.c[0],oz=SCH.pg.c[1],q=SCH.q,T=[],TT=[],tags=[],tagOf=n=>{let i=tags.indexOf(n);if(i<0){i=tags.length;tags.push(n);}return i;};
+  const ox=-SCH.pg.c[0],oz=SCH.pg.c[1],q=SCH.q,guard=guardBox(),T=[],TT=[],tags=[],tagOf=n=>{let i=tags.indexOf(n);if(i<0){i=tags.length;tags.push(n);}return i;};
   const add=(p,tag,f)=>{const a=new Uint16Array(schU8(p.pos).buffer),ib=schU8(p.idx).buffer,idx=p.i32?new Uint32Array(ib):new Uint16Array(ib),P=new Float32Array(p.n*3);
     for(let i=0;i<p.n;i++){let x=p.o[0]+a[i*3]*q,y=p.o[1]+a[i*3+1]*q,z=p.o[2]+a[i*3+2]*q;
-      if(f){x*=f.s;y*=f.sy;z*=f.s;const X=x*f.c+z*f.sn,Z=-x*f.sn+z*f.c;x=X+f.x;z=Z+f.z;}
+      if(f){x*=f.s;y*=f.sy;z*=f.sd||f.s;const X=x*f.c+z*f.sn,Z=-x*f.sn+z*f.c;x=X+f.x;z=Z+f.z;y+=f.y||0;}
       P[i*3]=x+ox;P[i*3+1]=y;P[i*3+2]=z+oz;}
     for(let i=0;i+2<idx.length;i+=3){const a0=idx[i]*3,b0=idx[i+1]*3,c0=idx[i+2]*3;if(P[a0+1]<0.002&&P[b0+1]<0.002&&P[c0+1]<0.002)continue;
-      T.push(P[a0],P[a0+1],P[a0+2],P[b0],P[b0+1],P[b0+2],P[c0],P[c0+1],P[c0+2]);TT.push(tag);}};
+      T.push(P[a0],P[a0+1],P[a0+2],P[b0],P[b0+1],P[b0+2],P[c0],P[c0+1],P[c0+2]);
+      TT.push(tags[tag]==='圍牆'&&guard((P[a0]+P[b0]+P[c0])/3-ox,oz-(P[a0+2]+P[b0+2]+P[c0+2])/3)?tagOf('校園設施'):tag);}};
   for(const p of SCH.parts)add(p,tagOf(schTag(p)),null);
+  for(const I of SCH.inst||[]){const M=SCH.pmesh[I.p],F=schInst(I);for(const p of M.parts)if(!M.free||p.m==='碰撞')for(const f of F)add(p,tagOf(schTag({g:I.g,m:p.m,r:I.p})),{...f,c:Math.cos(f.a),sn:Math.sin(f.a)});}
   const by={};for(const t of SCH.trees)(by[t[0]]=by[t[0]]||[]).push(t);
   for(const name in SCH.tmesh)for(const t of by[name]||[])for(const p of SCH.tmesh[name])add(p,tagOf('樹'),{x:t[1],z:-t[2],s:t[3],sy:t[4],c:Math.cos(t[5]),sn:Math.sin(t[5])});
   const tri=new Float32Array(T),n=TT.length,tg=new Uint8Array(TT),ylo=new Float32Array(n),yhi=new Float32Array(n),c=2;
@@ -131,7 +143,7 @@ const HOME_Y=IS_SCHOOL?Math.max(0,meshTop(0,2,0)):terrain(0,0);
 // ---- 光圈：照順序穿過。x、z、離地高、航向（度）、半徑、進場距離、出場距離、絕對高度（有寫就用） ----
 const GDEF=IS_SCHOOL?[
   [12,-2,2.2,0,1.3,6,5],[34,-12,3,100,1.3,6,5],[-6,-23,4,180,1.3,7,6],[-30,-2,12,265,1.4,7,6],[-22,44,15,330,1.5,7,6],
-  [64,4,18,95,1.5,7,6],[58,-52,22,130,1.5,7,6],[8,-60,26,180,1.5,7,6],[-62,-50,26,270,1.5,7,6],[-44,-10,12,320,1.4,7,5]]:[
+  [64,4,18,95,1.5,7,6],[58,-52,22,130,1.5,7,6],[8,-60,26,180,1.5,7,6],[-62,-50,26,270,1.5,7,6],[-34,-6,16,330,1.4,7,5]]:[
   [24,-3,2.2,8,1.25,6,5],[50,-14,4,24,1.25,6,5],[POND.x,POND.z,0,30,1.0,6,5,-1.25],[121,-84,6,88,1.3,6,5],[109,-131,7,135,1.4,6,5],
   [60,-134,9,180,1.4,6,5],[PAV.x,PAV.z,1.77,200,1.1,8,7],[-29,-84.5,3,206.6,1.3,6,12],[-78,-8,1.25,270,1.05,10,5],[-46,14,6,345,1.3,6,5]];
 const GATES=GDEF.map((g,i)=>{const psi=g[3]*DEG;return {n:i+1,x:g[0],z:g[1],y:g[7]!==undefined?g[7]:terrain(g[0],g[1])+g[2],psi,nx:Math.cos(psi),ny:0,nz:-Math.sin(psi),R:g[4],tube:0.07,pre:g[5],post:g[6]};});

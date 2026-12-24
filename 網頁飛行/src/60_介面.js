@@ -26,7 +26,7 @@ try{if(/^(127\.0\.0\.1|localhost)$/.test(location.hostname)&&typeof EventSource!
   es.onerror=()=>{if(RC.via==='sse')RC.ok=false;};}}catch(_){}
 const rcLive=()=>RC.ok&&performance.now()-RC.t<700;
 function readInput(dt){
-  const k=keys,slow=(k.ShiftLeft||k.ShiftRight)?0.4:1;
+  const k=kbDown,slow=(k.ShiftLeft||k.ShiftRight)?0.4:1;
   const tg={lx:((k.KeyD?1:0)-(k.KeyA?1:0))*slow,ly:((k.KeyW?1:0)-(k.KeyS?1:0))*slow,
     rx:(((k.ArrowRight||k.KeyL)?1:0)-((k.ArrowLeft||k.KeyJ)?1:0))*slow,ry:(((k.ArrowUp||k.KeyI)?1:0)-((k.ArrowDown||k.KeyK)?1:0))*slow};
   for(const a in kb){const dd=tg[a]-kb[a],r=((Math.abs(tg[a])<Math.abs(kb[a])||tg[a]*kb[a]<0)?12:6)*dt;kb[a]+=clamp(dd,-r,r);}
@@ -53,8 +53,8 @@ function hint(msg,cls){const el=$('hint');if(el._m===msg+cls)return;el._m=msg+cl
 const store={mem:{},async get(k){try{if(window.mausbot&&mausbot.state){const v=await mausbot.state.get(k);if(v!=null)return v;}}catch(_){}
     try{const s=localStorage.getItem(k);if(s)return JSON.parse(s);}catch(_){}return this.mem[k];},
   async set(k,v){this.mem[k]=v;try{if(window.mausbot&&mausbot.state){await mausbot.state.set(k,v);return;}}catch(_){}try{localStorage.setItem(k,JSON.stringify(v));}catch(_){}}};
-const BEST_KEY=IS_SCHOOL?'neo2-best-school':'neo2-best';
-let BEST={};store.get(BEST_KEY).then(v=>{if(v&&typeof v==='object')BEST=v;}).catch(()=>{});
+const BEST_SLOT=IS_SCHOOL?'neo2-best-school':'neo2-best';
+let BEST={};store.get(BEST_SLOT).then(v=>{if(v&&typeof v==='object')BEST=v;}).catch(()=>{});
 // ---- 聲音（預設關） ----
 let AC=null,sndOn=false,mot=null;
 function initAudio(){if(AC)return;try{AC=new (window.AudioContext||window.webkitAudioContext)();
@@ -78,7 +78,7 @@ const miniBase=(()=>{const c=mkCanvas(MW,MW),g=c.getContext('2d');
     const poly=a=>{g.beginPath();a.forEach((q,i)=>{const x=mx(q[0]+MESH.ox),y=mz(MESH.oz-q[1]);i?g.lineTo(x,y):g.moveTo(x,y);});g.closePath();};
     g.fillStyle='rgba(200,192,170,.34)';poly(SCH.campus);g.fill();g.strokeStyle='rgba(255,255,255,.5)';g.lineWidth=1.2;g.stroke();
     {const q=SCH.pg,hs=q.hs*MS,st=r=>{g.beginPath();g.moveTo(-hs,-r);g.lineTo(hs,-r);g.arc(hs,0,r,-Math.PI/2,Math.PI/2);g.lineTo(-hs,r);g.arc(-hs,0,r,Math.PI/2,Math.PI*1.5);g.closePath();};
-     g.save();g.translate(mx(q.c[0]+MESH.ox),mz(MESH.oz-q.c[1]));g.rotate(-q.deg*DEG);g.fillStyle='rgba(196,96,66,.9)';st(q.ro*MS);g.fill();g.fillStyle='rgba(96,164,84,.95)';st(q.ri*MS);g.fill();g.restore();}
+     g.save();g.translate(mx(q.c[0]+MESH.ox),mz(MESH.oz-q.c[1]));g.rotate(-q.deg*DEG);g.fillStyle='rgba(58,112,190,.9)';st(q.ro*MS);g.fill();g.fillStyle='rgba(96,164,84,.95)';st(q.ri*MS);g.fill();g.restore();}
     g.fillStyle='rgba(232,226,214,.92)';g.strokeStyle='rgba(40,50,64,.8)';g.lineWidth=1;for(const f of SCH.foot){poly(f);g.fill();g.stroke();}
     g.fillStyle='rgba(70,140,70,.85)';for(const t of SCH.trees){g.beginPath();g.arc(mx(t[1]+MESH.ox),mz(MESH.oz-t[2]),Math.max(1.5,1.6*t[3]*MS),0,6.3);g.fill();}
     g.restore();g.strokeStyle='rgba(140,230,255,.8)';g.lineWidth=2;g.setLineDash([5,5]);g.beginPath();g.arc(MW/2,MW/2,WORLD_R*MS,0,6.3);g.stroke();return c;}

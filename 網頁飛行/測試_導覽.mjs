@@ -8,9 +8,9 @@ const rd=f=>fs.readFileSync(path.join(here,f),'utf8');
 globalThis.__NEO_MAP='school';
 globalThis.__NEO_SCHOOL=JSON.parse(rd('build/校園模型.json'));
 globalThis.__NEO_TOUR=JSON.parse(rd('build/校園導覽點.json'));
-const names='DEG,H_FIX,MODES,WORLD_R,HOME_Y,IS_SCHOOL,SCH,MESH,clearance,makeGame,stepGame,command,makePilot,ZERO,TOUR,tourAt,makeTour,tourStep';
+const names='DEG,H_FIX,MODES,WORLD_R,HOME_Y,IS_SCHOOL,SCH,MESH,clearance,makeGame,stepGame,command,makePilot,ZERO,TOUR,tourAt,makeTour,tourStep,topAt';
 const W=new Function(rd('src/10_物理.js')+'\n'+rd('src/12_導覽判讀.js')+`\nreturn {${names}};`)();
-const {H_FIX,MODES,HOME_Y,MESH,SCH,clearance,makeGame,stepGame,command,ZERO,TOUR,tourAt,makeTour,tourStep,WORLD_R}=W;
+const {H_FIX,MODES,HOME_Y,MESH,SCH,clearance,makeGame,stepGame,command,ZERO,TOUR,tourAt,makeTour,tourStep,WORLD_R,topAt}=W;
 let fail=0;const ok=(c,m)=>{console.log((c?'  ✓ ':'  ✗ ')+m);if(!c)fail++;};
 const f=(v,n=1)=>v.toFixed(n);
 const gx=e=>e+MESH.ox,gz=n=>MESH.oz-n;                    // 東、北 → 遊戲座標
@@ -26,6 +26,14 @@ ok(TOUR.own.length===SCH.foot.length&&TOUR.own.every(i=>i>0&&i!==TOUR.FIELD),`${
 {const cnt=ST.map((_,i)=>TOUR.feet[i].length);console.log('  各站的外框數：'+ST.map((s,i)=>s.name+' '+cnt[i]).join('、'));
  const none=ST.filter((s,i)=>i!==TOUR.ALL&&i!==TOUR.FIELD&&!cnt[i]).map(s=>s.name);console.log('  沒有外框、用圓形範圍的站：'+(none.join('、')||'（無）'));
  ok(none.join('、')==='附幼遊戲場、綠大地','只有附幼遊戲場和綠大地用圓形範圍');}
+{// 每一塊外框歸到的站，要和模型自己記的棟名一致
+ const bad=SCH.zone.map((z,i)=>[i,z,ST[TOUR.own[i]].name]).filter(([,z,n])=>z!==n);
+ ok(!bad.length,`${SCH.zone.length} 塊外框歸到的站，都和模型記的棟名一致`+(bad.length?'　不符：'+bad.map(b=>b.join('/')).join('、'):''));
+ const inP=(P,x,y)=>{let c=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const a=P[i],b=P[j];if((a[1]>y)!==(b[1]>y)&&x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])c=!c;}return c;};
+ let nIn=0,nLab=0,nHas=0;for(let i=0;i<TOUR.n;i++){if(i===TOUR.ALL)continue;const s=ST[i],k=SCH.foot.findIndex(P=>inP(P,s.at[0],s.at[1]));
+  const own=TOUR.own.includes(i);if(own&&s.id!=='gate'){nHas++;if(k>=0&&TOUR.own[k]===i)nIn++;else console.log(`  ${s.name} 的導覽點不在自己的外框裡`);}
+  const top=topAt(gx(s.at[0]),gz(s.at[1]))-HOME_Y;if(s.at[2]>top+0.5)nLab++;else console.log(`  ${s.name} 的站名高 ${s.at[2]} m，屋頂 ${f(top)} m`);}
+ ok(nIn===nHas,`有建物的 ${nHas} 站，導覽點都落在自己那一棟裡（校門的點在門口，不在警衛室裡）`);ok(nLab===14,'14 站的站名都浮在那個位置的屋頂上方，沒有埋進建物');}
 ok(JSON.stringify(ST).indexOf('/Us'+'ers/')<0,'資料裡沒有本機路徑');
 
 console.log('— 每一站都判得到 —');

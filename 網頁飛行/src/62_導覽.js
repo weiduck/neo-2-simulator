@@ -2,7 +2,7 @@
 // 判讀在 12_導覽判讀.js（TOUR、tourStep）。只有校園地圖有；公園地圖 TOUR 是 null，這裡的函式都直接跳過。
 const TR=TOUR?makeTour():null,TL=[];
 let tourOn=!!TOUR,tourShown=-2,tourCnt=-1,tourLayT=0;
-const TOUR_BADGE={'官方數字':'a','照片量測':'b','推定':'c'};
+const TOUR_BADGE={'官方數字':'a','公開資料':'a','照片量測':'b','推定':'c'};
 if(TOUR){
   const box=$('tlabs');
   TOUR.stops.forEach((s,i)=>{if(i===TOUR.ALL){TL.push(null);return;}

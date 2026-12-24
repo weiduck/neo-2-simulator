@@ -28,7 +28,7 @@ function dumlSplitter(){
 function dumlParse(f){return{src:f[4],dst:f[5],seq:f[6]|(f[7]<<8),type:f[8],set:f[9],id:f[10],payload:f.subarray(11,f.length-2)};}
 // ---- 兩個查詢（內容固定，和 Python 版一字不差） ----
 const RC_Q_STICK=dumlPack(0x0a,0x06,0x34eb,0x40,0x06,0x01);   // 讀搖桿通道值
-const RC_Q_KEYS=dumlPack(0x0a,0x06,0x34ec,0x40,0x06,0x27);    // 讀硬體偵測資訊（RC-N3 回 45 bytes，按鍵在裡面）
+const RC_Q_BTNS=dumlPack(0x0a,0x06,0x34ec,0x40,0x06,0x27);    // 讀硬體偵測資訊（RC-N3 回 45 bytes，按鍵在裡面）
 // ---- 搖桿：回覆內容位移 2,5,8,…,23 各是一個 16 位元數值，中心 1024、行程 ±660 ----
 const RC_CH=['rh','rv','lv','lh','cam','c5','c6','c7'];        // 前五個照 RC-N1 的公開逆向結果命名，後三個用途不明
 const RC_MAP={lx:['lh',1],ly:['lv',1],rx:['rh',1],ry:['rv',1],cam:['cam',1]};   // DJI 預設「美國手」：左桿＝升降＋轉向，右桿＝前後＋左右
@@ -71,7 +71,7 @@ function makeRcLink(o){
   o=o||{};
   const L={split:dumlSplitter(),keys:makeRcKeys(o.rth),useKeys:!!o.keys,raw:[1024,1024,1024,1024,1024,1024,1024,1024],t:-1e9,n:0,nk:0,nx:0};
   L.query=RC_Q_STICK;
-  if(L.useKeys){L.query=new Uint8Array(RC_Q_STICK.length+RC_Q_KEYS.length);L.query.set(RC_Q_STICK);L.query.set(RC_Q_KEYS,RC_Q_STICK.length);}
+  if(L.useKeys){L.query=new Uint8Array(RC_Q_STICK.length+RC_Q_BTNS.length);L.query.set(RC_Q_STICK);L.query.set(RC_Q_BTNS,RC_Q_STICK.length);}
   L.rx=(chunk,now)=>{let got=0;
     for(const f of L.split(chunk)){const p=dumlParse(f),re=p.set===0x06&&(p.type&0x80);
       if(re&&p.id===0x01&&p.payload.length>=25){L.raw=rcRaw8(p.payload);L.t=now;L.n++;got++;}

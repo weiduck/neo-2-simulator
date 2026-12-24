@@ -11,7 +11,7 @@ function showFin(){
   $('finM').textContent=MODES[m].name+'檔・擦撞 '+hitN+' 次・摔機 '+S.crashes+' 次';
   let msg;
   if(assist)msg='用了自動示範，這次不列入紀錄。換你飛飛看。';
-  else{const prev=BEST[m];if(!prev||t<prev){BEST[m]=Math.round(t*100)/100;store.set(BEST_KEY,BEST);msg=prev?'新紀錄！比原本快 '+(prev-t).toFixed(1)+' 秒':'第一筆紀錄！';}
+  else{const prev=BEST[m];if(!prev||t<prev){BEST[m]=Math.round(t*100)/100;store.set(BEST_SLOT,BEST);msg=prev?'新紀錄！比原本快 '+(prev-t).toFixed(1)+' 秒':'第一筆紀錄！';}
     else msg='最佳 '+fmtT(prev)+'（這次慢 '+(t-prev).toFixed(1)+' 秒）';}
   $('finB').textContent=msg;$('btnAgain').textContent=assist?'換我飛':'再飛一次';show('fin',true);
   beep(660,.12,.12,'sine',0);beep(880,.12,.12,'sine',.13);beep(1320,.25,.12,'sine',.26);}
@@ -164,9 +164,9 @@ function rcStep(dt){
   wsUi();if(!RC.seen)return;const live=rcLive();
   const sig=live+'|'+RC.kb+'|'+RC.kl+'|'+RC.via;
   if(sig!==RC.tip){RC.tip=sig;const tip=$('rcTip');tip.style.display=live||RC.via==='sse'?'block':'none';tip.className=live?'rc ok':'rc';   // 網頁直連沒連上時的說明在 #wsBox
-    const key=!RC.kb?'這支遙控器讀不到按鍵，返航請按鍵盤 G。':RC.kl<0?'返航鍵還沒認過：<b>先按一下遙控器的返航鍵</b>，讓遊戲記住是哪一顆（第一下別按別的鍵）。'
+    const rthTip=!RC.kb?'這支遙控器讀不到按鍵，返航請按鍵盤 G。':RC.kl<0?'返航鍵還沒認過：<b>先按一下遙控器的返航鍵</b>，讓遊戲記住是哪一顆（第一下別按別的鍵）。'
       :'返航鍵：按住 1 秒＝自動返航，短按＝急停，返航中短按＝取消。';
-    tip.innerHTML=live?'<b>遙控器已連線。</b>左桿往上推就開始。左桿：升降、轉向；右桿：前後、左右；撥輪：鏡頭。<br>'+key+'<br>推桿的訊號也會傳給真機：<b>玩之前先確認真的無人機是關機的。</b>'
+    tip.innerHTML=live?'<b>遙控器已連線。</b>左桿往上推就開始。左桿：升降、轉向；右桿：前後、左右；撥輪：鏡頭。<br>'+rthTip+'<br>推桿的訊號也會傳給真機：<b>玩之前先確認真的無人機是關機的。</b>'
       :'<b>沒找到遙控器。</b>確認 USB 線接好、遙控器有開機，接上後這裡會自己變。現在先用鍵盤也能飛。';}
   if(live!==RC.was){const first=RC.was===null;RC.was=live;$('rcb').style.display=live?'':'none';
     $('rcFin').style.display=live?'block':'none';
